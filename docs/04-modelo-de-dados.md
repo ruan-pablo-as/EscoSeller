@@ -1,0 +1,242 @@
+# 04 — Modelo de dados (v2)
+
+> Status: **v2 aprovada pelo dono em 2026-11-22** (D-38 a D-43). Base para as migrations da Fase 1.
+
+## Princípios
+
+- **Conciso, sem robustez desnecessária.** Cada tabela existe porque guarda algo que não dá para obter de outra.
+- Schema `public` para as tabelas do sistema; `auth.users` é do Supabase e só é referenciada pelo `id`.
+- Chaves primárias `uuid` (`gen_random_uuid()`), exceto `store_settings` (linha única).
+- Dinheiro em `numeric(10,2)`; quantidades em `integer`.
+- Enums como `text` + `check` (mais fácil de evoluir com EF Core do que enum nativo do Postgres).
+- Toda tabela tem `created_at`; tabelas editáveis têm `updated_at` (mantido pela aplicação, via interceptor do EF Core).
+- **Padrão "saldo + extrato"** (D-39): valores lidos com frequência ficam gravados (`customers.balance`,
+  `products.stock_quantity`), e as tabelas de movimentação explicam de onde eles vieram. Toda operação que altera
+  o saldo/estoque atualiza os dois **na mesma transação**.
+
+## Diagrama
+
+```mermaid
+erDiagram
+    AUTH_USERS |o--o| CUSTOMERS : "auth_user_id"
+    AUTH_USERS ||--o| STORE_SETTINGS : "owner_user_id"
+    CUSTOMERS ||--o{ ORDERS : "customer_id"
+    CUSTOMERS ||--o{ PAYMENTS : "customer_id"
+    CUSTOMERS ||--o{ CREDITS : "customer_id"
+    CUSTOMERS ||--o{ PAYMENT_RECEIPTS : "customer_id"
+    PRODUCTS ||--o{ PRODUCT_IMAGES : "product_id"
+    PRODUCTS ||--o{ ORDER_ITEMS : "product_id"
+    PRODUCTS ||--o{ STOCK_MOVEMENTS : "product_id"
+    PRODUCTS |o--o{ CREDITS : "product_id (loyalty)"
+    ORDERS ||--|{ ORDER_ITEMS : "order_id"
+    ORDERS |o--o{ STOCK_MOVEMENTS : "order_id"
+    PAYMENT_RECEIPTS |o--o| PAYMENTS : "payment_id"
+
+    AUTH_USERS {
+        uuid id PK "gerenciada pelo Supabase"
+    }
+    CUSTOMERS {
+        uuid id PK
+        uuid auth_user_id FK "nullable: cliente sem conta"
+        text full_name
+        text email "nullable; sincronizado com o login quando há conta"
+        text phone "só dígitos com DDI, ex.: 5541999999999"
+        numeric balance "negativo = deve (RN-10)"
+        timestamptz anonymized_at "RN-19"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    PRODUCTS {
+        uuid id PK
+        text code UK "EC001 (RN-20)"
+        text name
+        text description
+        numeric unit_price
+        int stock_quantity
+        bool made_to_order "RN-21"
+        text status "active | inactive | discontinued"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    PRODUCT_IMAGES {
+        uuid id PK
+        uuid product_id FK
+        text storage_path
+        int sort_order "0 = capa"
+        timestamptz created_at
+    }
+    STOCK_MOVEMENTS {
+        uuid id PK
+        uuid product_id FK
+        int quantity_change "com sinal: +24 produção, -2 venda"
+        text reason "production | sale | cancellation | adjustment"
+        uuid order_id FK "nullable"
+        text notes
+        uuid created_by "auth.users.id"
+        timestamptz created_at
+    }
+    ORDERS {
+        uuid id PK
+        uuid customer_id FK
+        uuid created_by "auth.users.id"
+        text origin "customer | admin"
+        text status "awaiting_customer_approval | confirmed | rejected | cancelled"
+        text notes
+        numeric total_amount
+        timestamptz confirmed_at
+        timestamptz cancelled_at
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    ORDER_ITEMS {
+        uuid id PK
+        uuid order_id FK
+        uuid product_id FK
+        text product_name "snapshot"
+        numeric unit_price "snapshot"
+        int quantity
+        date delivery_date
+        bool requires_owner_contact "RN-18"
+    }
+    PAYMENTS {
+        uuid id PK
+        uuid customer_id FK
+        numeric amount
+        timestamptz paid_at
+        text method "pix | cash | other"
+        text notes
+        uuid created_by "auth.users.id"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    CREDITS {
+        uuid id PK
+        uuid customer_id FK
+        numeric amount
+        text reason "loyalty | adjustment | other"
+        uuid product_id FK "nullable (loyalty)"
+        text notes
+        uuid created_by "auth.users.id"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    PAYMENT_RECEIPTS {
+        uuid id PK
+        uuid customer_id FK
+        text storage_path "nullable: arquivo removido após 90 dias"
+        numeric informed_amount
+        text notes
+        text status "pending | accepted | rejected"
+        uuid payment_id FK "nullable"
+        timestamptz reviewed_at
+        timestamptz file_deleted_at
+        timestamptz created_at
+    }
+    STORE_SETTINGS {
+        smallint id PK "sempre 1"
+        uuid owner_user_id FK "o admin (D-43)"
+        text pix_key
+        text pix_merchant_name "até 25 caracteres (BR Code)"
+        text pix_merchant_city "até 15 caracteres (BR Code)"
+        text pix_holder_name "nome do titular exibido pelo banco"
+        text whatsapp_phone
+        text contact_display_name
+        text admin_notification_email
+        smallint_array restricted_weekdays "padrão {0,1,6}"
+        timestamptz updated_at
+    }
+```
+
+## Tabelas — o que cada uma guarda
+
+| Tabela | Guarda | Observação |
+|---|---|---|
+| `customers` | Clientes, **com ou sem conta** | `auth_user_id` vazio = cliente cadastrado pelo dono (ex.: comprou no corredor) |
+| `products` | Catálogo e estoque atual | `stock_quantity` é o "saldo" do estoque |
+| `product_images` | Fotos de cada produto | A capa é a de `sort_order = 0` |
+| `stock_movements` | "Extrato" do estoque: cada entrada/saída | Σ `quantity_change` = `stock_quantity` |
+| `orders` | Pedidos | `total_amount` documenta o débito no saldo |
+| `order_items` | Itens com data de recebimento | Preço e nome congelados (RN-04) |
+| `payments` | Pagamentos recebidos | Base das métricas "recebido" (RN-15) |
+| `credits` | Créditos concedidos e o motivo | Fidelidade guarda o produto resgatado |
+| `payment_receipts` | Comprovantes Pix enviados | Arquivo apagado 90 dias após a análise; o registro fica |
+| `store_settings` | Configuração da loja (linha única) | Inclui quem é o admin |
+
+## Restrições importantes
+
+| Tabela | Restrição |
+|---|---|
+| `customers` | `auth_user_id unique` (quando preenchido), `references auth.users on delete set null`; e-mail único sem diferenciar maiúsculas (`unique index on lower(email) where email is not null`); `balance` default `0` |
+| `products` | `unit_price >= 0`; `stock_quantity >= 0`; `code` único e sequencial (`EC` + 3 dígitos, via sequence); `made_to_order` default `false` |
+| `product_images` | `unique (product_id, sort_order)`; apagadas junto com o produto (`on delete cascade`) |
+| `stock_movements` | `quantity_change <> 0`; `product_id on delete cascade` (só ocorre com produto nunca vendido, RN-03); `order_id on delete set null` |
+| `orders` | `customer_id on delete restrict` (histórico nunca some) |
+| `order_items` | `quantity > 0`; `product_id on delete restrict` (RN-03); apagados junto com o pedido |
+| `payments`, `credits` | `amount > 0`; `customer_id on delete restrict` |
+| `payment_receipts` | `payment_id on delete set null` (excluir o pagamento devolve o comprovante para `pending`, RN-13) |
+| `store_settings` | `check (id = 1)`; `restricted_weekdays` com valores 0–6 (0 = domingo) |
+
+## Consistência do "saldo + extrato"
+
+Verdade de referência, usada em teste de integração e numa consulta de conferência:
+
+```sql
+-- saldo do cliente
+balance = Σ payments.amount + Σ credits.amount − Σ orders.total_amount (status = 'confirmed')
+-- estoque do produto
+stock_quantity = Σ stock_movements.quantity_change
+```
+
+- Atualizações sempre relativas e atômicas: `set balance = balance + @delta`, `set stock_quantity = stock_quantity - @q where stock_quantity >= @q`.
+- Concorrência otimista (`xmin` do Postgres como token no EF Core) em `orders`, `products`, `payments` e `credits`:
+  duas edições simultâneas do mesmo registro → a segunda recebe aviso em vez de sobrescrever.
+
+## Situação de pagamento por pedido
+
+Não é gravada. O Domain calcula (`OrderPaymentAllocator`): soma pagamentos + créditos do cliente e distribui pelos
+pedidos `confirmed` do mais antigo (`confirmed_at`) para o mais novo. Cada pedido sai como `open`, `partially_paid` ou
+`paid` com o valor quitado. Base do bloqueio de edição de pedido pago (RN-08), da lista "Minhas compras" e do PDF (RN-17).
+
+## Índices previstos
+
+- `customers (lower(email))`, `customers (phone)`
+- `orders (customer_id, status)`, `orders (confirmed_at)`
+- `order_items (order_id)`, `order_items (delivery_date)`
+- `stock_movements (product_id, created_at)`
+- `payments (customer_id, paid_at)`, `credits (customer_id, created_at)`
+- `payment_receipts (status)`
+
+## Automação no banco (triggers em `auth.users`)
+
+| Quando | O que faz |
+|---|---|
+| E-mail confirmado (`email_confirmed_at` passa a ter valor) | Se existe `customer` sem conta com o mesmo e-mail → **liga** (`auth_user_id`) e completa nome/telefone vazios. Senão → **cria** o `customer` com nome e telefone de `raw_user_meta_data` |
+| E-mail alterado e confirmado | Atualiza `customers.email` |
+
+- A ligação automática usa **só e-mail confirmado**. Ligação por telefone é feita manualmente pelo dono (ADM-22),
+  porque telefone não é verificado (evita alguém herdar o histórico de outra pessoa).
+- Sem views no MVP: consultas de calendário e métricas ficam na aplicação.
+
+## RLS (Row Level Security)
+
+- **RLS ativo em todas as tabelas de `public`, sem políticas** para os papéis `anon` e `authenticated`.
+  Efeito: a Data API do Supabase (acessível com a chave pública) não lê nem grava nada.
+- A API acessa o banco com um usuário próprio (dono das tabelas / bypass de RLS) e aplica a autorização em código (ver 05 e 07).
+
+## Storage (Supabase)
+
+| Bucket | Visibilidade | Conteúdo |
+|---|---|---|
+| `product-images` | Público (leitura) | Imagens de produto, já redimensionadas (ex.: WebP 800 px) |
+| `payment-receipts` | **Privado** | Comprovantes; acesso só via URL assinada gerada pela API; arquivo removido 90 dias após `reviewed_at` |
+| `brand-assets` | Público (leitura) | Logo, mascote e ícones da marca, enviados manualmente pelo dono (D-35); fora do git |
+
+Remoção dos comprovantes vencidos: feita pela API quando o admin abre a lista de comprovantes (sem agendador extra).
+Futuro: mover os comprovantes para um armazenamento pessoal do dono.
+
+## Migrations
+
+- **EF Core migrations** em `EscoSeller.Infra.Data`, aplicadas no deploy (ou manualmente no início).
+- O que o EF não modela (FK para `auth.users`, triggers, RLS, índice em `lower(email)`, buckets) vai como **SQL bruto**
+  dentro das migrations, com o `Down` correspondente.
+- O schema `auth` é excluído do modelo do EF.
