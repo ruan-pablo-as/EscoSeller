@@ -1,0 +1,39 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /src/front-end
+    schedule:
+      interval: weekly
+    groups:
+      storybook:
+        patterns: ['storybook', '@storybook/*']
+      testing:
+        patterns: ['vitest', '@testing-library/*', 'jsdom']
+
+  # The project stays on .NET 10 LTS (D-02): major updates of .NET packages and images are ignored.
+  - package-ecosystem: nuget
+    directory: /src/back-end
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: 'Microsoft.AspNetCore.*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'Microsoft.EntityFrameworkCore*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'Microsoft.Extensions.*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'Npgsql*'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: docker
+    directory: /src/back-end
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: 'dotnet/*'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

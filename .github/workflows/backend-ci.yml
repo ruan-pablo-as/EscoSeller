@@ -1,0 +1,32 @@
+name: backend-ci
+
+# Pull requests always run (no path filter): a required check that is skipped stays "pending" forever
+# and would block PRs that only touch docs.
+on:
+  push:
+    branches: [main]
+    paths: ['src/back-end/**', '.github/workflows/backend-ci.yml']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/back-end
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: src/back-end/global.json
+      - run: dotnet restore
+      - run: dotnet build --no-restore --configuration Release
+      - run: dotnet test --no-build --configuration Release
+      - name: Build the Docker image deployed to Render
+        run: docker build --tag escoseller-api:ci .
