@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Logo de exemplo">
+  <circle cx="80" cy="80" r="74" fill="#e4a147" stroke="#24120b" stroke-width="6"/>
+  <circle cx="80" cy="80" r="46" fill="#c5946b" stroke="#24120b" stroke-width="4"/>
+  <circle cx="64" cy="66" r="7" fill="#24120b"/>
+  <circle cx="96" cy="72" r="6" fill="#24120b"/>
+  <circle cx="76" cy="98" r="7" fill="#24120b"/>
+  <circle cx="100" cy="96" r="4" fill="#24120b"/>
+</svg>

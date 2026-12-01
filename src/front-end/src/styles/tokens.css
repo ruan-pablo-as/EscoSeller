@@ -1,0 +1,73 @@
+/*
+ * Design tokens — the ONLY place where raw colors may exist (D-30, docs/06).
+ * Layer 1: brand primitives (--brand-*), used only inside this file.
+ * Layer 2: semantic tokens, used by components through Tailwind utilities (bg-primary, text-on-primary...).
+ * The dark theme redefines only layer 2. "on-X" is the text color that reads well on background X.
+ */
+
+:root {
+  /* Layer 1 — brand primitives (measured from the brand artwork) */
+  --brand-espresso: #24120b;
+  --brand-espresso-soft: #2d1b12;
+  --brand-cocoa: #693927;
+  --brand-rust: #854c37;
+  --brand-terracotta: #b5654a;
+  --brand-biscuit: #d4ab87;
+  --brand-caramel: #c5946b;
+  --brand-gold: #e4a147;
+  --brand-cream: #fcf1dd;
+  --brand-cream-light: #fff8ec;
+  --brand-blush: #f49d93;
+
+  /* Layer 1 — support colors for states, harmonized with the brand */
+  --brand-brick: #a8322a;
+  --brand-olive: #476e34;
+  --brand-olive-light: #8db36f;
+
+  /* Layer 2 — semantic tokens (light theme, default) */
+  --bg: var(--brand-cream);
+  --surface: var(--brand-cream-light);
+  --text: var(--brand-espresso);
+  --text-muted: var(--brand-rust);
+  --border: var(--brand-espresso);
+  --border-subtle: var(--brand-biscuit);
+  --primary: var(--brand-cocoa);
+  --primary-hover: var(--brand-rust);
+  --on-primary: var(--brand-cream);
+  --accent: var(--brand-gold);
+  --on-accent: var(--brand-espresso);
+  --highlight: var(--brand-terracotta);
+  --danger: var(--brand-brick);
+  --on-danger: var(--brand-cream);
+  --success: var(--brand-olive);
+  --on-success: var(--brand-cream);
+  --warning: var(--brand-gold);
+  --on-warning: var(--brand-espresso);
+  --info: var(--brand-rust);
+  --focus-ring: var(--brand-rust);
+  --decor: var(--brand-blush);
+}
+
+:root[data-theme='dark'] {
+  --bg: var(--brand-espresso);
+  --surface: var(--brand-espresso-soft);
+  --text: var(--brand-cream);
+  --text-muted: var(--brand-biscuit);
+  --border: var(--brand-cream);
+  --border-subtle: var(--brand-rust);
+  --primary: var(--brand-caramel);
+  --primary-hover: var(--brand-biscuit);
+  --on-primary: var(--brand-espresso);
+  --accent: var(--brand-gold);
+  --on-accent: var(--brand-espresso);
+  --highlight: var(--brand-terracotta);
+  --danger: var(--brand-blush);
+  --on-danger: var(--brand-espresso);
+  --success: var(--brand-olive-light);
+  --on-success: var(--brand-espresso);
+  --warning: var(--brand-gold);
+  --on-warning: var(--brand-espresso);
+  --info: var(--brand-biscuit);
+  --focus-ring: var(--brand-gold);
+  --decor: var(--brand-blush);
+}
