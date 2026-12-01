@@ -39,4 +39,11 @@ dotnet run --project EscoSeller.WebApi   # http://localhost:5080/api/health
 ## License
 Code licensed under the [Apache License 2.0](LICENSE). The **Escobar Cookies** name, logo, mascot and other brand
 artwork are **not** covered by this license and are not part of this repository. All rights reserved.
+
+Summary of Apache 2.0 (informational only; the [LICENSE](LICENSE) file is what applies):
+
+| You may | You must | You may not |
+|---|---|---|
+| Use, copy, modify and distribute the code, including in commercial and closed-source projects | Keep the license and attribution notices (`LICENSE` and `NOTICE`) | Use the brand, name or logo (section 6 of the license) |
+| Sublicense your own changes | State in modified files that they were changed | Hold the authors liable: the code is provided "as is", without warranties |
 Security issues: see [SECURITY.md](SECURITY.md).
