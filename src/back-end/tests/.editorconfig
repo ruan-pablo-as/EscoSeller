@@ -1,0 +1,3 @@
+[*.cs]
+# Test names follow Method_Scenario_Expected (e.g. ConfirmOrder_WhenStockInsufficient_Fails_RN06).
+dotnet_diagnostic.CA1707.severity = none

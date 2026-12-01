@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\EscoSeller.Application\EscoSeller.Application.csproj" />
+    <ProjectReference Include="..\EscoSeller.Infra.Data\EscoSeller.Infra.Data.csproj" />
+    <ProjectReference Include="..\EscoSeller.Infra.ExternalServices\EscoSeller.Infra.ExternalServices.csproj" />
+    <ProjectReference Include="..\EscoSeller.Infra.Artifacts\EscoSeller.Infra.Artifacts.csproj" />
+  </ItemGroup>
+
+</Project>

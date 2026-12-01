@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/tests/">
+    <Project Path="tests/EscoSeller.Application.Tests/EscoSeller.Application.Tests.csproj" />
+    <Project Path="tests/EscoSeller.Domain.Tests/EscoSeller.Domain.Tests.csproj" />
+    <Project Path="tests/EscoSeller.WebApi.IntegrationTests/EscoSeller.WebApi.IntegrationTests.csproj" />
+  </Folder>
+  <Project Path="EscoSeller.Application/EscoSeller.Application.csproj" />
+  <Project Path="EscoSeller.Domain/EscoSeller.Domain.csproj" />
+  <Project Path="EscoSeller.Infra.Artifacts/EscoSeller.Infra.Artifacts.csproj" />
+  <Project Path="EscoSeller.Infra.Data/EscoSeller.Infra.Data.csproj" />
+  <Project Path="EscoSeller.Infra.ExternalServices/EscoSeller.Infra.ExternalServices.csproj" />
+  <Project Path="EscoSeller.WebApi/EscoSeller.WebApi.csproj" />
+</Solution>

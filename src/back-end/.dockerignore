@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+**/TestResults/
+tests/
+**/*.user
+**/.vs/
+**/appsettings.*.local.json
+.env
+.env.*
+Dockerfile
+.dockerignore
