@@ -1,0 +1,42 @@
+# EscoSeller
+
+🇺🇸 [Read in English](README.md)
+
+Sistema de vendas para um pequeno negócio de cookies: vitrine e pedidos para clientes, controle de saldo via Pix
+e painel do dono com produtos, estoque, pagamentos, créditos, calendário de produção e métricas.
+
+**Status:** Fase 0 (fundação) — estrutura do projeto, design tokens, primeiras peças de interface, health check e CI.
+Ainda sem funcionalidades de negócio.
+
+## Stack
+React + Vite + TypeScript, React Aria Components, Tailwind, Storybook (Netlify) · ASP.NET Core .NET 10 (Render) ·
+Supabase (Postgres, Auth, Storage).
+
+## Como rodar
+
+Requisitos: Node 24, .NET 10 SDK.
+
+```bash
+cd src/front-end
+npm install
+npm run dev          # app: http://localhost:5173
+npm run storybook    # catálogo de peças: http://localhost:6006
+npm run check        # lint + cores + tipos + testes
+```
+
+```bash
+cd src/back-end
+dotnet test
+dotnet run --project EscoSeller.WebApi   # http://localhost:5080/api/health
+```
+
+## Documentação
+- Visão geral e índice da documentação: [CLAUDE.md](CLAUDE.md)
+- Documentos detalhados: [docs/](docs/) — requisitos, regras de negócio, modelo de dados, arquitetura, padrões de código
+- Roadmap: [docs/09-roadmap.md](docs/09-roadmap.md)
+- Decisões e pendências: [docs/11-decisoes-e-pendencias.md](docs/11-decisoes-e-pendencias.md)
+
+## Licença
+Código sob [Apache License 2.0](LICENSE). O nome **Escobar Cookies**, o logo, o mascote e demais artes da marca
+**não** estão incluídos nesta licença e não fazem parte deste repositório. Todos os direitos reservados.
+Problemas de segurança: veja [SECURITY.md](SECURITY.md).

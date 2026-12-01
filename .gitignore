@@ -1,0 +1,35 @@
+# Marca da Escobar Cookies — fora do repositório público (D-35).
+# Só o README da pasta é versionado.
+docs/identidade-visual/*
+!docs/identidade-visual/README.md
+
+# Segredos e configuração local
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+*.pfx
+*.key
+
+# .NET
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+
+# Node / front-end
+node_modules/
+dist/
+storybook-static/
+coverage/
+
+# Editores e SO
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Claude Code: configuração local da máquina (os agentes em .claude/agents são versionados)
+.claude/settings.local.json
