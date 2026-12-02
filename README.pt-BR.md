@@ -14,7 +14,7 @@ Supabase (Postgres, Auth, Storage).
 
 ## Como rodar
 
-Requisitos: Node 24, .NET 10 SDK.
+Requisitos: Node 26 (versão em `src/front-end/.nvmrc`), .NET 10 SDK.
 
 ```bash
 cd src/front-end
