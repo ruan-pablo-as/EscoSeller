@@ -4,8 +4,9 @@ Sistema de vendas da **Escobar Cookies**: o dono (único administrador) gerencia
 pedidos, pagamentos e créditos; os clientes (colegas de trabalho, em sua maioria) montam pedidos
 com data de recebimento por item, acompanham o saldo devedor e pagam via Pix.
 
-> Estado atual: **Fase 0 (fundação)** — estrutura do front (`src/front-end`) e do back-end (`src/back-end`) criada,
-> sem funcionalidades de negócio ainda. Siga o roadmap (`docs/09-roadmap.md`) e só avance de fase quando o usuário pedir.
+> Estado atual: **Fase 0 concluída** — front no Netlify (`https://escoseller.netlify.app`) e API no Render
+> (`https://escoseller.onrender.com`), sem funcionalidades de negócio ainda. Próxima: Fase 1 (modelo de dados).
+> Siga o roadmap (`docs/09-roadmap.md`) e só avance de fase quando o usuário pedir.
 >
 > Verificação: front `npm run check && npm run build` em `src/front-end`; back-end `dotnet build && dotnet test` em `src/back-end`.
 

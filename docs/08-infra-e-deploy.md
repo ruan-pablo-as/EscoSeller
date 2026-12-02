@@ -60,11 +60,24 @@ autorização da API estar correta. Configurações obrigatórias:
 | Health check | `/api/health` |
 | Env vars | ver tabela em 05 |
 
-Free tier: dorme por inatividade (cold start de alguns segundos) e não tem disco persistente — nada
-deve ser gravado em disco local (arquivos vão para o Supabase Storage).
+| Serviço | `escoseller` → `https://escoseller.onrender.com` |
+| Região | **Ohio (US East)**, perto do banco no Canadá (D-53) |
+| Plano | Free: 0,1 CPU, 512 MB RAM |
+
+Free tier: dorme após ~15 min sem requisições (acordar leva dezenas de segundos) e não tem disco persistente —
+nada deve ser gravado em disco local (arquivos vão para o Supabase Storage).
+
+### Despertador (D-52)
+- Um monitor externo gratuito (ex.: cron-job.org) chama `GET /api/health` **a cada 10 minutos**, então a API não dorme.
+- Cabe na cota: o plano gratuito dá 750 h/mês por workspace, e um serviço ligado o mês todo usa ~730 h.
+  **Só um serviço gratuito pode ficar sempre ligado**; um segundo estouraria a cota.
+- É uma prática tolerada, não garantida: se o Render mudar a regra ou a cota, a alternativa é o Google Cloud Run
+  (mesmo container, acorda em 1–3 s, exige cartão e alerta de orçamento).
+- O front continua tratando o cold start ("Acordando o servidor…") para quando o despertador falhar.
 
 ## Banco e Auth — Supabase
-- Um projeto (região mais próxima, ex.: São Paulo `sa-east-1`).
+- Projeto `EscoSeller`, região **Canada (Central) `ca-central-1`** (D-53): quem conversa com o banco é a API, e o
+  Render gratuito não tem região na América do Sul; com a API no leste dos EUA, o banco fica a poucos milissegundos.
 - **Conexão da API:** usar a string do **pooler (Supavisor) em modo sessão**, que funciona em IPv4.
   A conexão direta pode ser apenas IPv6. Confirmar no painel do Supabase ao configurar.
 - Auth: habilitar confirmação de e-mail, configurar **SMTP próprio**, URLs de redirecionamento

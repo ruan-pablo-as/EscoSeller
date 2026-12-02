@@ -55,6 +55,8 @@
 | D-49 | 2026-12-01 | Nos PRs, os workflows de CI rodam sempre (sem filtro de caminho); o `backend-ci` também faz `docker build`; o Dependabot ignora majors do .NET | Checks obrigatórios sem travar PRs de docs; a imagem do Render é testada antes do merge; o projeto fica no .NET 10 LTS |
 | D-50 | 2026-12-01 | `Program.cs` só com o que é usado: controllers, autenticação/autorização e OpenAPI entram com os primeiros endpoints (Fase 2) | Sem configuração sem efeito (docs/12, princípios 4 e 6) |
 | D-51 | 2026-12-01 | Mensagens de commit em português, separadas por contexto, com prefixo convencional (`feat`, `fix`, `docs`, `chore`, `ci`, `test`) | Pedido do dono |
+| D-52 | 2026-12-01 | Render gratuito com "despertador": monitor externo chama `/api/health` a cada 10 min para a API não dormir | Evita esperas de dezenas de segundos sem custo nem cartão; Cloud Run fica como plano B |
+| D-53 | 2026-12-01 | Supabase em Canada (Central) e API no Render em Ohio (US East) | Latência baixa entre API e banco; Render gratuito não tem região na América do Sul |
 
 ## Pendências
 

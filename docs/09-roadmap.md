@@ -4,8 +4,9 @@ Cada fase termina com algo utilizável e testado. Agentes indicados entre parên
 "Pronto" = critérios atendidos + testes passando + docs atualizados.
 
 ## Fase 0 — Fundação (`devops`, `backend-dotnet`, `frontend-react`)
-> Situação (2026-11-29): código local pronto e verificado (front: lint, cores, tipos, testes, builds; back-end: build,
-> testes, publish). Faltam: primeiro commit, criar o repositório no GitHub, ativar as proteções e conectar Netlify/Render.
+> **Concluída em 2026-12-01.** Front em `https://escoseller.netlify.app` (Storybook em `/storybook/`), API em
+> `https://escoseller.onrender.com` com despertador, artes no bucket `brand-assets`, tela inicial com a marca e
+> "API online". Pendente: tornar o repositório público e ativar as proteções do GitHub (só existem em repo público).
 
 - Repositório git + GitHub **público**, `.gitignore` (já criado, exclui as artes da marca), `.editorconfig`,
   README bilíngue (`README.md` em inglês + `README.pt-BR.md`, D-37),
