@@ -57,6 +57,7 @@
 | D-51 | 2026-12-01 | Mensagens de commit em português, separadas por contexto, com prefixo convencional (`feat`, `fix`, `docs`, `chore`, `ci`, `test`) | Pedido do dono |
 | D-52 | 2026-12-01 | Render gratuito com "despertador": monitor externo chama `/api/health` a cada 10 min para a API não dormir | Evita esperas de dezenas de segundos sem custo nem cartão; Cloud Run fica como plano B |
 | D-53 | 2026-12-01 | Supabase em Canada (Central) e API no Render em Ohio (US East) | Latência baixa entre API e banco; Render gratuito não tem região na América do Sul |
+| D-54 | 2026-12-02 | Front em **Node 26 LTS** (`.nvmrc` + `@types/node` 26); Dependabot ignora majors do `@types/node`; scripts de instalação de terceiros negados por padrão (`allowScripts`) | Node 24 entrou em manutenção em out/2026 e o 26 é a LTS ativa até out/2027 (suporte até abr/2029); menos superfície de ataque na instalação |
 
 ## Pendências
 

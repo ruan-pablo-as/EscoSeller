@@ -9,6 +9,10 @@ updates:
         patterns: ['storybook', '@storybook/*']
       testing:
         patterns: ['vitest', '@testing-library/*', 'jsdom']
+    # @types/node follows the Node version in .nvmrc (D-54): its major changes only when we move Node itself.
+    ignore:
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
 
   # The project stays on .NET 10 LTS (D-02): major updates of .NET packages and images are ignored.
   - package-ecosystem: nuget

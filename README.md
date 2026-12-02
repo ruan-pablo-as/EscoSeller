@@ -14,7 +14,7 @@ Supabase (Postgres, Auth, Storage).
 
 ## Quick start
 
-Requirements: Node 24, .NET 10 SDK.
+Requirements: Node 26 (version in `src/front-end/.nvmrc`), .NET 10 SDK.
 
 ```bash
 cd src/front-end
