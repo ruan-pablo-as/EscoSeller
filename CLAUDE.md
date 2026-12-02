@@ -74,8 +74,14 @@ Licença do código: Apache 2.0, com a marca excluída (D-36).
 | `qa-tester` | Estratégia e escrita de testes, critérios de aceite |
 | `devops` | Docker, Render, Netlify, Supabase, variáveis de ambiente, CI/CD |
 
-**Fluxo de uma tarefa de código:** implementar → rodar as verificações → revisão do `code-reviewer` →
-revisão do `security-reviewer` se tocar auth, dados pessoais, uploads ou dinheiro → commit (só quando o dono pedir).
+**Fluxo de uma tarefa (código ou docs):**
+1. Criar uma branch a partir da `main` atualizada: `feat/…`, `fix/…`, `docs/…`, `chore/…`, `ci/…`
+   (ex.: `feat/ADM-03-status-do-produto`). **Nunca** commitar nem dar push direto na `main` — ela é protegida no
+   GitHub (exige PR e CI verde), e o fluxo vale mesmo se a proteção estiver desligada.
+2. Implementar → rodar as verificações → revisão do `code-reviewer` → revisão do `security-reviewer` se tocar
+   auth, dados pessoais, uploads ou dinheiro.
+3. Commit e push **da branch** só quando o dono pedir; depois, abrir o PR para a `main`
+   (`https://github.com/ruan-pablo-as/EscoSeller/compare/main...<branch>`). O merge é do dono.
 
 ## Convenções
 
