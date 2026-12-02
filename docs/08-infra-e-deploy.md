@@ -16,6 +16,7 @@ autorização da API estar correta. Configurações obrigatórias:
 | Varredura local/CI | **gitleaks CLI** (MIT) no workflow `secret-scan`, com checksum verificado; localmente, opcional: `gitleaks git` antes de cada push. **Não** usar o `gitleaks-action` (licença proprietária desde a v2, fere RNF-06) |
 | Análise de código | **CodeQL** (grátis em repo público; C# e TypeScript) — ativar em Settings → Code security → CodeQL → *Default setup* (sem workflow para manter) |
 | Dependências | **Dependabot** (alertas e PRs de atualização) |
+| Scripts de instalação | O npm do Node 26 bloqueia scripts de instalação de pacotes de terceiros. Cada pacote que pedir um script precisa de decisão registrada em `allowScripts` no `package.json`: `npm install-scripts ls` lista os pendentes; negar é o padrão (hoje: `esbuild`, cujo binário já vem em pacote próprio) e só aprovar com motivo |
 | `main` protegida | Exigir PR + CI verde; sem push direto; sem force-push |
 | Actions com forks | Nunca usar `pull_request_target` com checkout do código do PR; exigir aprovação para workflows de colaboradores externos; segredos não ficam disponíveis para forks |
 | Logs públicos | Logs do Actions são visíveis a todos: nunca imprimir valores de configuração |
@@ -43,7 +44,7 @@ autorização da API estar correta. Configurações obrigatórias:
 |---|---|
 | Base directory | `src/front-end` |
 | Build, publish, redirects e headers | Definidos em `src/front-end/netlify.toml` (app + Storybook, fallback de SPA, headers de segurança). O Netlify instala as dependências sozinho antes do build — confirmar no log do primeiro deploy |
-| Versão do Node | `src/front-end/.nvmrc` — fonte única, lida pelo Netlify e pelo CI |
+| Versão do Node | **Node 26 LTS** (D-54), definida em `src/front-end/.nvmrc` — fonte única, lida pelo Netlify e pelo CI. Não criar a variável `NODE_VERSION` no Netlify: ela sobrescreveria o `.nvmrc`. Trocar de versão = mudar o `.nvmrc` e o major do `@types/node` juntos, só para versões LTS |
 | Env vars | `VITE_API_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_BRAND_NAME`, `VITE_BRAND_ASSETS_URL` |
 
 ## Storybook — no mesmo site, em `/storybook/`
