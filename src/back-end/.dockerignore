@@ -9,3 +9,5 @@ tests/
 .env.*
 Dockerfile
 .dockerignore
+
+database/
