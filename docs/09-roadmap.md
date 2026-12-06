@@ -24,10 +24,9 @@ Cada fase termina com algo utilizável e testado. Agentes indicados entre parên
 **Pronto quando:** push na `main` publica front e API; o front exibe o status da API.
 
 ## Fase 1 — Modelo de dados (`database-architect`)
-> Em andamento (branch `feat/fase-1-modelo-de-dados`): entidades, mapeamentos, migrations `InitialSchema` e
-> `SupabaseIntegration`, scripts de seed e de conferência e testes de banco com Testcontainers — todos passando,
-> com revisão de código e de segurança feitas; ligação com o pré-cadastro sempre pelo dono (D-63). Falta aplicar as
-> migrations no Supabase (doc 08).
+> **Concluída em 2026-12-06.** Entidades, mapeamentos, migrations `InitialSchema` e `SupabaseIntegration`
+> aplicadas no Supabase pelo SQL Editor (D-62), Data API desligada, scripts de seed e de conferência e 55 testes
+> com Testcontainers; ligação com o pré-cadastro sempre pelo dono (D-63).
 
 - Migrations EF + SQL do modelo v2 (doc 04): FK `auth.users`, triggers de criação de cliente, RLS e Data API
   fechada. (Os buckets do Storage são criados pelo painel.)

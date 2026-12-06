@@ -98,8 +98,9 @@ SQL Editor do Supabase, onde já está logado (D-62).
 - **Authentication → Sign In / Providers → Email:** "Confirm email" **ligado**. O cliente só é criado depois da
   confirmação (doc 04).
 - **Nenhum outro provedor de login** (Google etc.) ligado: o sistema só usa e-mail e senha.
-- **Data API desligada** (Project Settings → Data API). Se o painel não permitir, tirar `public` dos
-  "Exposed schemas". A API não usa a Data API; o RLS e as revogações das migrations são a segunda camada (doc 04).
+- **Data API desligada:** Integrations → **Data API** → *Overview* → desligar **Enable Data API**. Em *Settings*, na
+  mesma tela, desligar também **Automatically expose new tables**. A API não usa a Data API; o RLS e as revogações
+  das migrations são a segunda camada (doc 04). Auth e Storage são serviços separados e continuam funcionando.
 
 **1. Gerar o script**, no PowerShell, dentro de `src/back-end` (não pede senha nem conecta no banco):
 ```powershell
