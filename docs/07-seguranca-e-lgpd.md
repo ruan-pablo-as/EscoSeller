@@ -1,21 +1,26 @@
 # 07 — Segurança e LGPD
 
 ## Autenticação
-- Supabase Auth com e-mail + senha e confirmação de e-mail obrigatória (SMTP próprio configurado).
+- Supabase Auth com e-mail + senha e confirmação de e-mail obrigatória (SMTP próprio configurado). Nenhum outro
+  provedor de login. A confirmação **precisa** ficar ligada: o cliente só é criado depois dela (doc 04).
 - Access token curto (padrão do Supabase, ~1 h, pode ser reduzido) + refresh token com rotação gerenciados pelo `supabase-js`.
 - A API valida **cada** requisição (assinatura, emissor, audiência, expiração). Nenhum segredo fica no front.
 
 ## Autorização
 - Admin = usuário cujo id está em `store_settings.owner_user_id`. Só existe um; definir esse campo é feito
   **manualmente via SQL**, nunca por endpoint.
-- Ligação automática de cliente sem conta só por **e-mail confirmado**; por telefone, só manual pelo admin (RN-22),
-  para ninguém herdar o histórico de outra pessoa.
+- **Nenhuma ligação automática** entre conta e pré-cadastro (D-63): o telefone do cadastro não é verificado, então
+  o dono valida cada ligação (RN-22). Enquanto isso, a conta com telefone igual ao de um pré-cadastro não faz pedidos,
+  e ninguém herda o histórico ou o fiado de outra pessoa.
 - Endpoints `/api/me/*` sempre filtram por `sub` do token. Teste obrigatório: cliente A não lê nem altera dados do cliente B (IDOR).
 - Endpoints `/api/admin/*` exigem `AdminOnly`.
-- RLS ativo sem políticas em `public` (a Data API pública não acessa nada).
+- Data API do Supabase fechada em três camadas: desligada no painel, RLS ativo sem políticas em `public` e
+  privilégios de `anon`, `authenticated` e `service_role` revogados (doc 04, doc 08).
 
 ## Entradas e arquivos
 - Validação de todas as entradas na Application (FluentValidation); consultas parametrizadas (EF Core).
+- Nome e telefone do cadastro chegam pelos metadados do Supabase, digitados pela pessoa: o trigger limpa e limita
+  (doc 04), e telas, PDFs, e-mails e exportações sempre os tratam como texto (sem HTML; em CSV, sem permitir fórmula).
 - Uploads: checar tipo real (magic bytes) e tamanho (imagens de produto ≤ 5 MB; comprovantes ≤ 5 MB, `jpg/png/webp/pdf`).
 - Imagens de produto são re-encodadas (remove metadados/EXIF).
 - Comprovantes em bucket privado; acesso apenas por URL assinada de curta duração gerada para o admin.
@@ -31,6 +36,8 @@
 ## Segredos
 - Somente em variáveis de ambiente (Render, Netlify). `.env` no `.gitignore`; versionar apenas `.env.example`.
 - `service_role` do Supabase e senha do banco **só** no back-end.
+- A senha do banco nunca é digitada em linha de comando nem colada no chat: as migrations são aplicadas pelo SQL Editor
+  do Supabase (doc 08). A API conecta com TLS verificado (`SSL Mode=VerifyFull`).
 - **O repositório é público** (D-28): todo o código, docs, histórico do git e logs do CI são visíveis. As proteções
   obrigatórias estão em `docs/08-infra-e-deploy.md` → "Segurança de repositório público".
 - A chave Pix, o WhatsApp e o e-mail de notificação ficam em `store_settings` no banco, nunca em código ou config versionada.
@@ -53,7 +60,8 @@ Copiar a aparência de qualquer site é trivial, com ou sem código aberto. As d
 - Coletar só o necessário (sem CPF, sem endereço).
 - Página curta de **política de privacidade** e aceite no cadastro.
 - **Exclusão de conta (RN-19):** bloqueada enquanto o cliente estiver devendo (saldo negativo). Com saldo zero ou
-  positivo, dados pessoais são apagados/anonimizados e o histórico financeiro fica anônimo.
+  positivo, dados pessoais são apagados/anonimizados e o histórico financeiro fica anônimo. A anonimização (inclusive
+  observações livres e arquivos de comprovante) vem **antes** da exclusão do login.
 - Mensagens em lote só para clientes com telefone/e-mail cadastrados; incluir forma de opt-out no futuro.
 
 ## Backups

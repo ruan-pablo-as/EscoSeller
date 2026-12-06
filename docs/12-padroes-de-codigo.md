@@ -56,6 +56,8 @@ Teste rápido: **apague o comentário. O código ainda é claro?** Se não, o pr
 | Dia restrito | `RestrictedWeekday` |
 | Exige contato do dono | `RequiresOwnerContact` |
 | Configurações da loja | `StoreSettings` |
+| Pré-cadastro (cliente sem conta) | `Customer` com `AuthUserId` vazio |
+| Aguardando validação do pré-cadastro | `AwaitingLinkReview` |
 
 ## 4. Tamanho e forma (heurísticas)
 

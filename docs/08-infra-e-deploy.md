@@ -69,7 +69,9 @@ Free tier: dorme após ~15 min sem requisições (acordar leva dezenas de segund
 nada deve ser gravado em disco local (arquivos vão para o Supabase Storage).
 
 ### Despertador (D-52)
-- Um monitor externo gratuito (ex.: cron-job.org) chama `GET /api/health` **a cada 10 minutos**, então a API não dorme.
+- Um monitor externo gratuito (cron-job.org) chama `HEAD /api/health` **a cada 10 minutos**, então a API não dorme.
+- Usar o método **HEAD**, não GET: ele não traz corpo, e o cron-job.org recusa respostas grandes — como a página
+  HTML que o Render devolve enquanto o serviço está acordando ("response was larger than the allowed limit").
 - Cabe na cota: o plano gratuito dá 750 h/mês por workspace, e um serviço ligado o mês todo usa ~730 h.
   **Só um serviço gratuito pode ficar sempre ligado**; um segundo estouraria a cota.
 - É uma prática tolerada, não garantida: se o Render mudar a regra ou a cota, a alternativa é o Google Cloud Run
@@ -81,10 +83,71 @@ nada deve ser gravado em disco local (arquivos vão para o Supabase Storage).
   Render gratuito não tem região na América do Sul; com a API no leste dos EUA, o banco fica a poucos milissegundos.
 - **Conexão da API:** usar a string do **pooler (Supavisor) em modo sessão**, que funciona em IPv4.
   A conexão direta pode ser apenas IPv6. Confirmar no painel do Supabase ao configurar.
-- Auth: habilitar confirmação de e-mail, configurar **SMTP próprio**, URLs de redirecionamento
+- Auth: habilitar confirmação de e-mail (obrigatória: o cliente só é criado depois dela), só o provedor de e-mail e
+  senha, configurar **SMTP próprio**, URLs de redirecionamento
   (`https://<site>.netlify.app/*` e `http://localhost:5173/*`), e personalizar os templates em pt-BR.
 - Storage: criar buckets `product-images` (público), `payment-receipts` (privado) e `brand-assets` (público, D-35).
 - Atenção à pausa por inatividade do plano gratuito.
+
+### Aplicar as migrations no Supabase (feito pelo dono)
+A senha do banco **nunca** passa pelo git, pelo chat, por arquivo do projeto nem pelo histórico do terminal. Por isso o
+caminho recomendado nem usa a senha: o `dotnet ef` gera um script SQL (só o schema, sem segredo) e o dono o executa no
+SQL Editor do Supabase, onde já está logado (D-62).
+
+**0. Antes da primeira aplicação, no painel do Supabase:**
+- **Authentication → Sign In / Providers → Email:** "Confirm email" **ligado**. O cliente só é criado depois da
+  confirmação (doc 04).
+- **Nenhum outro provedor de login** (Google etc.) ligado: o sistema só usa e-mail e senha.
+- **Data API desligada** (Project Settings → Data API). Se o painel não permitir, tirar `public` dos
+  "Exposed schemas". A API não usa a Data API; o RLS e as revogações das migrations são a segunda camada (doc 04).
+
+**1. Gerar o script**, no PowerShell, dentro de `src/back-end` (não pede senha nem conecta no banco):
+```powershell
+dotnet tool restore
+dotnet ef migrations script --idempotent --project EscoSeller.Infra.Data --startup-project EscoSeller.Infra.Data --output "$env:USERPROFILE\Downloads\escoseller-migrations.sql"
+```
+O arquivo fica **fora do repositório**. Com `--idempotent`, o script pula as migrations já aplicadas: o mesmo
+comando serve para as próximas fases.
+
+**2. Executar:** Supabase → **SQL Editor** → *New query* → colar o conteúdo do arquivo → **Run**. Cada migration roda
+numa transação: se der erro, ela não fica pela metade. Se o Supabase recusar algo (por exemplo, o `create trigger` em
+`auth.users`), pare e traga a mensagem para análise antes de tentar de novo.
+
+**3. Conferir**, no SQL Editor:
+- `src/back-end/database/check-consistency.sql` deve voltar **vazio**;
+- a consulta abaixo deve voltar **vazia** (nenhuma permissão da Data API nas tabelas):
+  ```sql
+  select tablename, role_name
+    from pg_tables
+   cross join unnest(array['anon', 'authenticated', 'service_role']) as role_name
+   where schemaname = 'public'
+     and has_table_privilege(role_name, format('%I.%I', schemaname, tablename), 'select,insert,update,delete');
+  ```
+- `select tgname from pg_trigger where tgrelid = 'auth.users'::regclass and tgname like 'customers_%';` deve voltar
+  os **2** triggers;
+- no **Table Editor**, as tabelas aparecem com o selo de RLS ativo.
+
+**Alternativa pela linha de comando** (só se o SQL Editor não servir): usar o **Session pooler** (Connect → Session
+pooler), com TLS verificado (`SSL Mode=VerifyFull` + certificado raiz baixado em Project Settings → Database → SSL
+Configuration) e a senha lida sem eco, para não ir ao histórico:
+```powershell
+$password = Read-Host "Senha do banco" -AsSecureString
+try {
+    $plainPassword = [System.Net.NetworkCredential]::new("", $password).Password
+    $env:ConnectionStrings__Default = "Host=<host do pooler>;Port=5432;Database=postgres;Username=postgres.<projeto>;Password='$plainPassword';SSL Mode=VerifyFull;Root Certificate=<caminho do certificado .crt>"
+    dotnet ef database update --project EscoSeller.Infra.Data --startup-project EscoSeller.Infra.Data
+}
+finally {
+    Remove-Item Env:ConnectionStrings__Default -ErrorAction SilentlyContinue
+    $plainPassword = $null
+}
+```
+
+- **Voltar atrás em produção:** não usar. O `Down` da `InitialSchema` apaga as tabelas **com os dados**; só com backup
+  recente e script revisado (`dotnet ef migrations script <de> <para>`). O `Down` da `SupabaseIntegration` mantém RLS
+  e revogações de propósito (doc 04).
+- O `seed-development.sql` **não** é aplicado em produção.
+- Antes de aplicar, rode os testes localmente (`dotnet test`, com o Docker Desktop aberto) ou confira o CI do PR.
 
 ## E-mail — sem domínio próprio (D-21)
 - Mesmo SMTP usado pelo Supabase Auth (confirmação/recuperação) e pela API (comprovantes, avisos RN-18, lote).
