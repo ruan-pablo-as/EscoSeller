@@ -19,8 +19,12 @@ Domain não conhece EF, HTTP nem Supabase.
 src/back-end/tests/
 ├── EscoSeller.Domain.Tests           regras RN-* (unitários, sem I/O) + teste de dependências da camada
 ├── EscoSeller.Application.Tests      casos de uso com fakes + teste de dependências da camada
-└── EscoSeller.WebApi.IntegrationTests  API em memória (WebApplicationFactory); Postgres real via Testcontainers a partir da Fase 1
+└── EscoSeller.WebApi.IntegrationTests  API em memória (WebApplicationFactory) e, em Database/, banco real:
+                                        PostgreSQL 17 via Testcontainers + stub do Supabase + todas as migrations
 ```
+
+Os testes de `Database/` precisam do **Docker** rodando (localmente, o Docker Desktop; no CI, o runner do GitHub já tem).
+Cada teste roda numa transação desfeita ao final, então um teste nunca enxerga os dados de outro.
 
 Configuração comum em `src/back-end/Directory.Build.props` (.NET 10, nullable, avisos como erro, regras de estilo
 do `.editorconfig` aplicadas no build — ex.: namespace em arquivo, IDE0161) e versões de pacotes centralizadas em
@@ -42,6 +46,8 @@ um pacote novo, confira a licença da **versão** usada (algumas mudaram de lice
 | Uso | Biblioteca | Licença |
 |---|---|---|
 | ORM | EF Core + Npgsql | MIT / PostgreSQL |
+| Nomes `snake_case` no banco | EFCore.NamingConventions | Apache 2.0 |
+| Migrations (ferramenta local, `dotnet-tools.json`) | dotnet-ef | MIT |
 | Validação | FluentValidation | Apache 2.0 |
 | PDF | PDFsharp + MigraDoc (6.x) | MIT |
 | QR Code | QRCoder | MIT |
@@ -62,6 +68,7 @@ Moq (histórico de telemetria).
    - Confirmar na doc atual do Supabase o endpoint de JWKS e o algoritmo das signing keys.
 4. `sub` do token = id do usuário no Supabase. **Admin** = `sub` igual a `store_settings.owner_user_id` (D-43);
    **cliente** = existe `customers.auth_user_id = sub`. Ambos lidos do banco (com cache curto), nunca de claims do token.
+   O dono é os dois ao mesmo tempo (D-64). Cliente com `awaiting_link_review` não cria pedidos (RN-22).
 5. Políticas: `CustomerOnly`, `AdminOnly`. Todo endpoint de cliente filtra por `customer_id = sub`
    (um cliente nunca acessa dados de outro — testar isso explicitamente).
 
@@ -105,7 +112,8 @@ Moq (histórico de telemetria).
 | POST/DELETE/PUT | `/api/admin/products/{id}/images` | ADM-02 |
 | GET/POST | `/api/admin/products/{id}/stock-movements` | ADM-04, RN-23 |
 | GET/POST/PUT | `/api/admin/customers` | ADM-06, ADM-21 |
-| POST | `/api/admin/customers/{id}/link-account` | ADM-22 |
+| GET | `/api/admin/customers/link-reviews` (contas novas aguardando validação do pré-cadastro) | ADM-22 |
+| POST | `/api/admin/customers/{id}/link-account` · `/{id}/dismiss-link-review` (ligar · "outra pessoa") | ADM-22 |
 | POST | `/api/admin/messages/whatsapp-links` · `/emails` | ADM-07, ADM-08 |
 | CRUD | `/api/admin/orders` | ADM-09..11 |
 | POST/PUT/DELETE | `/api/admin/payments` | ADM-12 |
@@ -119,7 +127,7 @@ Moq (histórico de telemetria).
 
 | Variável | Uso |
 |---|---|
-| `ConnectionStrings__Default` | Postgres do Supabase (via pooler de sessão; ver 08) |
+| `ConnectionStrings__Default` | Postgres do Supabase (via pooler de sessão; ver 08), com `SSL Mode=VerifyFull` e o certificado raiz do Supabase. A partir da Fase 2, com um usuário próprio da API em vez do `postgres` (doc 11, notas) |
 | `Supabase__Url` | URL do projeto (JWKS, Storage) |
 | `Supabase__ServiceRoleKey` | Storage server-side. **Nunca** vai para o front |
 | `Auth__Issuer`, `Auth__Audience` | Validação do JWT |

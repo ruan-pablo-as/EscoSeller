@@ -17,15 +17,17 @@ ou na Application.
 "Esgotado" **não é status**: é derivado de `stock_quantity = 0` em um produto `active`.
 
 ### RN-03 — Remoção
-Produto que aparece em qualquer `order_item` não pode ser excluído fisicamente; a ação "remover"
-passa a ser `discontinued`. Produto nunca vendido pode ser excluído (com as imagens).
+Produto que aparece em qualquer `order_item` ou que foi dado em crédito de fidelidade (RN-12) não pode ser excluído
+fisicamente; a ação "remover" passa a ser `discontinued`. Produto nunca vendido pode ser excluído (com as imagens).
+O próprio banco garante a regra (`on delete restrict`, doc 04).
 
 ### RN-04 — Preço congelado
 O `order_item` guarda `unit_price` e `product_name` do momento da compra. Mudar o preço do produto
 não altera pedidos existentes.
 
 ### RN-20 — Código do produto
-Gerado automaticamente e sequencial no formato `EC001`, `EC002`… Não é editável.
+Gerado automaticamente e sequencial no formato `EC001`, `EC002`… (pelo menos 3 dígitos: depois do `EC999` vem o
+`EC1000`). Não é editável.
 
 ### RN-21 — Produto sob encomenda
 Produto com `made_to_order = true` precisa ser combinado com antecedência: segue a regra de aviso e
@@ -146,7 +148,10 @@ saldo = Σ pagamentos + Σ créditos − Σ total dos pedidos confirmed
 - O sistema guarda no bucket privado e envia e-mail ao dono com: nome, telefone, e-mail do cliente,
   valor informado, saldo atual e o arquivo em anexo.
 - O comprovante **não** dá baixa sozinho: fica `pending` até o admin aceitar (gera pagamento) ou recusar.
-- Se o pagamento gerado for excluído depois, o comprovante volta para `pending`.
+- Se o pagamento gerado for excluído depois, o comprovante volta para `pending`. A API faz as duas coisas na mesma
+  transação, nesta ordem: o banco não deixa excluir um pagamento enquanto houver comprovante aceito apontando para ele.
+- Um comprovante só pode gerar pagamento do **mesmo cliente**, e um pagamento vem de no máximo um comprovante
+  (garantido pelo banco, doc 04).
 - O **arquivo** é apagado 90 dias após a análise (aceite ou recusa); o registro do comprovante permanece (D-42).
 
 ### RN-14 — Pix
@@ -164,14 +169,29 @@ saldo = Σ pagamentos + Σ créditos − Σ total dos pedidos confirmed
 - Com saldo zero ou positivo: o login é excluído no Supabase (`auth_user_id` fica vazio), o `customer` é
   anonimizado (nome "Cliente removido", e-mail e telefone apagados, `anonymized_at` preenchido) e pedidos, pagamentos
   e créditos continuam no histórico, sem dados pessoais. O admin pode fazer o mesmo manualmente em casos especiais.
+- Ordem: primeiro anonimizar o `customer` — inclusive as observações livres (`notes`) dos pedidos, pagamentos e
+  comprovantes dele, que podem conter dados pessoais — e apagar os arquivos de comprovante; só depois excluir o login.
+  Assim, uma falha no meio do caminho nunca deixa dados pessoais para trás. Um cliente anonimizado nunca entra numa
+  revisão de ligação (RN-22).
 
 ### RN-22 — Cliente sem conta
-- O admin pode cadastrar um cliente só com nome (telefone e e-mail opcionais) e lançar pedidos, pagamentos e
-  créditos para ele normalmente.
+- O admin **pré-cadastra** o cliente só com **nome e telefone** (sem e-mail) e lança pedidos, pagamentos e créditos
+  para ele normalmente.
 - Pedidos lançados para cliente sem conta não têm aprovação do cliente: nascem `confirmed` (ou "Pago").
-- Quando essa pessoa criar conta e **confirmar o e-mail**, o cadastro é ligado automaticamente se o e-mail for o mesmo.
-- Ligação por telefone ou entre e-mails diferentes: só manual, pelo admin (o telefone não é verificado; evita que
-  alguém herde o histórico de outra pessoa).
+- A ligação entre o pré-cadastro e a conta que a pessoa criar é **sempre feita pelo admin**, nunca automática: o
+  telefone digitado no cadastro não é verificado, e ninguém pode herdar o histórico de outra pessoa (D-63).
+- Quando a pessoa cria a conta e confirma o e-mail, ela recebe um cliente novo, com saldo zero. Se o telefone dela
+  bater com o de um pré-cadastro (sem conta e não anonimizado), esse cliente novo fica **aguardando a validação do
+  pré-cadastro**:
+  - ela entra no site e vê os produtos, mas **não pode fazer pedidos**; a tela explica que a loja precisa confirmar o
+    cadastro e oferece o botão do WhatsApp do dono para agilizar;
+  - o admin recebe a sugestão no painel (ADM-22) e escolhe:
+    - **Ligar:** o pré-cadastro passa a ter a conta e o e-mail dela, e o cliente novo (vazio) é descartado, tudo na
+      mesma transação. Se o admin tiver lançado algo para o cliente novo nesse meio-tempo, a ligação é recusada com
+      aviso, para nenhum valor sumir;
+    - **Outra pessoa:** o cliente novo é liberado e segue como cliente normal.
+- Se o telefone não bater com nenhum pré-cadastro, a conta já nasce liberada. O admin ainda pode ligar manualmente
+  qualquer pré-cadastro a uma conta (ADM-22), com as mesmas regras.
 
 ## Métricas (ADM-17)
 

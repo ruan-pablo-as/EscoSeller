@@ -24,14 +24,21 @@ Cada fase termina com algo utilizável e testado. Agentes indicados entre parên
 **Pronto quando:** push na `main` publica front e API; o front exibe o status da API.
 
 ## Fase 1 — Modelo de dados (`database-architect`)
-- Migrations EF + SQL do modelo v2 (doc 04): FK `auth.users`, triggers de criação/ligação de cliente, RLS, buckets.
+> Em andamento (branch `feat/fase-1-modelo-de-dados`): entidades, mapeamentos, migrations `InitialSchema` e
+> `SupabaseIntegration`, scripts de seed e de conferência e testes de banco com Testcontainers — todos passando,
+> com revisão de código e de segurança feitas; ligação com o pré-cadastro sempre pelo dono (D-63). Falta aplicar as
+> migrations no Supabase (doc 08).
+
+- Migrations EF + SQL do modelo v2 (doc 04): FK `auth.users`, triggers de criação de cliente, RLS e Data API
+  fechada. (Os buckets do Storage são criados pelo painel.)
 - Seed de desenvolvimento (produtos fictícios).
-**Pronto quando:** `dotnet ef database update` cria tudo do zero; triggers de cliente funcionam em teste; a consulta
+**Pronto quando:** o script das migrations cria tudo do zero; triggers de cliente funcionam em teste; a consulta
 de conferência de saldo e estoque bate com os dados de seed.
 
 ## Fase 2 — Autenticação e conta (`frontend-react`, `backend-dotnet`, `security-reviewer`)
 - CLI-01, CLI-02: cadastro, confirmação, login, recuperação, edição de perfil.
 - Validação JWT na API, políticas `AdminOnly`/`CustomerOnly`.
+- API conectando ao banco com usuário próprio e `SSL Mode=VerifyFull` (doc 11, notas).
 **Pronto quando:** usuário se cadastra, confirma e-mail, loga; API recusa token inválido; revisão de segurança ok.
 
 ## Fase 3 — Catálogo do admin (`backend-dotnet`, `frontend-react`)
@@ -41,6 +48,7 @@ de conferência de saldo e estoque bate com os dados de seed.
 ## Fase 4 — Vitrine e carrinho (`frontend-react`, `backend-dotnet`)
 - CLI-07..11, CLI-17, ADM-20: vitrine, carrinho com data por item, observação, confirmação (RN-06, RN-07),
   aviso de dia restrito/sob encomenda e e-mail ao dono (RN-18).
+- Proteção contra pedidos falsos esgotando o estoque (doc 11, notas).
 **Pronto quando:** pedido confirmado baixa estoque e soma no saldo; não é possível comprar além do estoque (teste de concorrência).
 
 ## Fase 5 — Ciclo do pedido (`backend-dotnet`, `frontend-react`, `qa-tester`)

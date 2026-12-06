@@ -18,8 +18,8 @@ Prioridade: **M** = obrigatório no MVP · **D** = desejável · **F** = futuro/
 | ID | Requisito | Prio |
 |---|---|---|
 | ADM-06 | Listar clientes com nome, telefone, e-mail, saldo atual (RN-10) e se têm conta | M |
-| ADM-21 | Cadastrar e editar cliente sem conta (nome; telefone e e-mail opcionais) para lançar pedidos e pagamentos (RN-22) | M |
-| ADM-22 | Ligar manualmente um cliente sem conta à conta criada pela pessoa (ex.: mesmo telefone, e-mail diferente) | M |
+| ADM-21 | Pré-cadastrar e editar cliente sem conta (só **nome e telefone**, sem e-mail) para lançar pedidos e pagamentos (RN-22) | M |
+| ADM-22 | Revisar as contas novas cujo telefone bate com um pré-cadastro: **ligar** ao pré-cadastro ou marcar como **outra pessoa**; ligar também manualmente qualquer pré-cadastro a uma conta (RN-22) | M |
 | ADM-07 | Abrir conversa no WhatsApp de um cliente (link `wa.me`) e enviar e-mail | M |
 | ADM-08 | Selecionar vários clientes e gerar mensagens em lote: lista de links `wa.me` com texto pré-preenchido e/ou e-mail em lote via SMTP | D |
 
@@ -52,7 +52,7 @@ Prioridade: **M** = obrigatório no MVP · **D** = desejável · **F** = futuro/
 ### Conta
 | ID | Requisito | Prio |
 |---|---|---|
-| CLI-01 | Cadastro (nome, telefone, e-mail, senha), confirmação por e-mail, login, recuperação de senha | M |
+| CLI-01 | Cadastro (nome, telefone **obrigatório**, e-mail, senha), confirmação por e-mail, login, recuperação de senha | M |
 | CLI-02 | Alterar dados pessoais (nome, telefone) e senha | M |
 
 ### Tela inicial (nesta ordem)

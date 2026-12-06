@@ -230,10 +230,18 @@ Abas: **Comprar** · **Meus pedidos** · **Minha conta** · **Sair**.
 3. **Carrinho (gaveta/modal):** linhas produto + data + qtd, observação, total, "Confirmar pedido".
 4. **Meus pedidos:** aguardando minha aprovação (destaque) · em aberto · pagos; editar/cancelar.
 5. **Minha conta:** dados pessoais, alterar senha, excluir conta.
+6. **Cadastro aguardando validação (RN-22):** enquanto a conta espera o dono validar o pré-cadastro, um aviso fixo no
+   topo de **Comprar** diz que a loja precisa confirmar o cadastro antes do primeiro pedido, com o botão
+   "Falar no WhatsApp para agilizar" (contato da loja, CLI-04). A vitrine aparece, mas "Adicionar" e
+   "Confirmar pedido" ficam desabilitados com o mesmo motivo.
 
 ### Admin
 Navegação lateral (desktop) / inferior (mobile): **Painel** · **Calendário** · **Pedidos** · **Produtos** ·
 **Clientes** · **Financeiro** (pagamentos, créditos, fidelidade, comprovantes) · **Configurações**.
+- **Clientes** mostra no topo as contas novas aguardando validação, lado a lado com o pré-cadastro de mesmo telefone
+  (nome digitado, e-mail da conta, nome do pré-cadastro, saldo), com **Ligar** e **Outra pessoa** (ADM-22).
+- **Dono também é cliente (D-64):** o login do dono vê um atalho fixo para alternar entre **Área do cliente** e
+  **Painel do dono**, sem sair da conta. O atalho só aparece para o dono.
 
 ## Regras de UI
 

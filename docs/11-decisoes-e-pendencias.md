@@ -41,7 +41,7 @@
 | D-35 | 2026-11-22 | Repo público **sem a marca**: artes fora do git (originais no storage pessoal do dono, versões do site no bucket `brand-assets` do Supabase); nome e imagens por variáveis de ambiente | Quem clona não recebe um "fake pronto"; Google Drive descartado para servir imagens |
 | D-36 | 2026-11-22 | Código sob Apache License 2.0, marca expressamente excluída no `NOTICE` e README | Permissiva para o portfólio e com cláusula explícita de que não cede uso de marcas |
 | D-37 | 2026-11-22 | README bilíngue: `README.md` em inglês (padrão do GitHub) com link para `README.pt-BR.md`; docs internos e interface seguem em pt-BR | Alcance do portfólio |
-| D-38 | 2026-11-22 | `customers` com id próprio e `auth_user_id` opcional (substitui `profiles`); cliente sem conta permitido; `email` em `customers`, sincronizado com o login; ligação automática só por e-mail confirmado | Preserva histórico ao excluir conta (RN-19) e permite cliente de corredor (RN-22) |
+| D-38 | 2026-11-22 | `customers` com id próprio e `auth_user_id` opcional (substitui `profiles`); cliente sem conta permitido; `email` em `customers`, sincronizado com o login; ligação automática só por e-mail confirmado (ligação substituída pela D-63) | Preserva histórico ao excluir conta (RN-19) e permite cliente de corredor (RN-22) |
 | D-39 | 2026-11-22 | Padrão "saldo + extrato": `customers.balance` gravado, explicado por pedidos, pagamentos e créditos; atualizado na mesma transação | Proposta do dono: leitura simples, sem overengineering |
 | D-40 | 2026-11-22 | Situação de pagamento por pedido calculada no Domain (mais antigo → mais novo); removidas `order_settlements`, `order_status_history` e o crédito `refund` | Modelo conciso; cancelamento devolve o valor ao saldo sozinho |
 | D-41 | 2026-11-22 | Pagamentos e créditos lançados errado são editados ou excluídos (sem anulação/`voided_at`) | Preferência do dono |
@@ -58,6 +58,16 @@
 | D-52 | 2026-12-01 | Render gratuito com "despertador": monitor externo chama `/api/health` a cada 10 min para a API não dormir | Evita esperas de dezenas de segundos sem custo nem cartão; Cloud Run fica como plano B |
 | D-53 | 2026-12-01 | Supabase em Canada (Central) e API no Render em Ohio (US East) | Latência baixa entre API e banco; Render gratuito não tem região na América do Sul |
 | D-54 | 2026-12-02 | Front em **Node 26 LTS** (`.nvmrc` + `@types/node` 26); Dependabot ignora majors do `@types/node`; scripts de instalação de terceiros negados por padrão (`allowScripts`) | Node 24 entrou em manutenção em out/2026 e o 26 é a LTS ativa até out/2027 (suporte até abr/2029); menos superfície de ataque na instalação |
+| D-55 | 2026-12-06 | Despertador usa `HEAD /api/health` | O cron-job.org recusava a resposta grande da página de "acordando" do Render |
+| D-56 | 2026-12-06 | Banco: duas migrations (EF gerada + SQL do Supabase), aplicadas manualmente pelo dono; nomes `snake_case` via EFCore.NamingConventions; enums como texto com `check` gerado do enum; funções dos triggers no schema `private`; privilégios de `anon`/`authenticated` revogados além do RLS | Schema reproduzível e revisável; senha do banco nunca sai da máquina do dono; Data API fechada em dobro |
+| D-57 | 2026-12-06 | Testes de banco em `WebApi.IntegrationTests/Database` com PostgreSQL 17 (Testcontainers) e um stub do Supabase (`auth.users` + papéis); cada teste numa transação desfeita | Testa triggers, restrições e a conferência de saldo/estoque contra Postgres real, sem tocar no Supabase |
+| D-58 | 2026-12-06 | Triggers nunca bloqueiam um cadastro: e-mail em uso por outro cliente → cliente novo sem e-mail, resolvido pelo dono (ADM-22) | Uma falha no trigger desfaria o cadastro ou a confirmação no Supabase |
+| D-59 | 2026-12-06 | Regras de dinheiro também no banco: comprovante só aponta para pagamento do mesmo cliente (FK composta) e gera no máximo um pagamento; pagamento com comprovante aceito não pode ser excluído; produto dado em fidelidade não pode ser excluído (`restrict`) | Revisão de código e de segurança da Fase 1: a regra vale mesmo se a aplicação errar |
+| D-60 | 2026-12-06 | Dados do formulário de cadastro tratados como não confiáveis: o trigger limpa e limita o nome, só guarda telefone com 12–13 dígitos, nunca usa cliente anonimizado na sugestão de ligação e registra falhas só com o `sqlstate` | Os metadados do Supabase são digitados pela pessoa; log sem dados pessoais |
+| D-61 | 2026-12-06 | Data API fechada em três camadas: desligada no painel, RLS sem políticas e privilégios revogados de `anon`, `authenticated` **e `service_role`** (tabelas, sequências, funções e padrões futuros); funções de `private` sem `execute` para `PUBLIC`; o `Down` mantém essas proteções | Revisão de segurança da Fase 1: a API não usa a Data API, então nada deve passar por ela |
+| D-62 | 2026-12-06 | Migrations aplicadas pelo SQL Editor do Supabase com o script idempotente do `dotnet ef`, gerado fora do repositório; pela linha de comando, só com `VerifyFull` e senha lida sem eco | A senha do banco não passa pela máquina, pelo terminal nem pelo chat |
+| D-63 | 2026-12-06 | Pré-cadastro só com nome e telefone, sem e-mail; telefone obrigatório no cadastro do site; **sem ligação automática**: conta nova com telefone igual ao de um pré-cadastro fica `awaiting_link_review`, sem fazer pedidos, até o dono ligar ou marcar "outra pessoa" (ADM-22); a tela orienta a chamar o dono no WhatsApp | Resolve o P-14: o telefone não é verificado e o e-mail deixava alguém herdar o histórico de outra pessoa. Bloquear pedidos é mais simples que um status de pedido novo (sem mexer em estoque nem saldo) |
+| D-64 | 2026-12-06 | O login do dono também é cliente (o trigger cria o `customer` dele) e o front oferece um atalho para alternar entre área do cliente e painel do dono | Resolve o P-15: o dono pode comprar e testar a loja como cliente sem trocar de conta |
 
 ## Pendências
 
@@ -76,3 +86,17 @@
 | P-11 | Usar catálogo visual de peças? | Resolvida (D-33) |
 | P-12 | Licença do código | Resolvida (D-36) |
 | P-13 | README também em inglês | Resolvida (D-37) |
+| P-14 | RN-22: manter a ligação **automática** por e-mail confirmado? Risco apontado na revisão de segurança: alguém que conhece o e-mail de um cliente cadastrado pelo dono cria a conta antes dele, com uma senha própria; quando o cliente clica no link de confirmação, a conta é ligada ao cadastro dele e quem a criou passa a ver o histórico e a fazer pedidos no saldo dele | Resolvida (D-63): sem ligação automática; o dono valida cada ligação |
+| P-15 | O login do dono também vira cliente (o trigger cria um `customer` quando ele confirma o e-mail). Como tratar? | Resolvida (D-64): o dono também é cliente, com atalho para alternar entre as áreas |
+
+## Notas para as próximas fases
+
+Itens das revisões da Fase 1 que só fazem sentido quando o código chegar lá:
+
+| Fase | Nota |
+|---|---|
+| 2 | A API conecta com um usuário próprio do banco, com só os privilégios de que precisa, em vez do `postgres` |
+| 2 | Conexão com `SSL Mode=VerifyFull` e o certificado raiz do Supabase (público; pode ir na imagem Docker) |
+| 2 | RN-19: anonimizar o cliente (inclusive `notes` e arquivos de comprovante) **antes** de excluir o login |
+| 4 | Pedidos falsos podem esgotar o estoque: CAPTCHA no cadastro (gratuito, RNF-06) e limite de pedidos em aberto por cliente |
+| 3 em diante | Nome do cliente é texto não confiável: telas, PDFs, e-mails e CSV nunca o interpretam como HTML, link ou fórmula |

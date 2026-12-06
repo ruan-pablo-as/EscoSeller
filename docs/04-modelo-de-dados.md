@@ -9,7 +9,10 @@
 - Chaves primárias `uuid` (`gen_random_uuid()`), exceto `store_settings` (linha única).
 - Dinheiro em `numeric(10,2)`; quantidades em `integer`.
 - Enums como `text` + `check` (mais fácil de evoluir com EF Core do que enum nativo do Postgres).
-- Toda tabela tem `created_at`; tabelas editáveis têm `updated_at` (mantido pela aplicação, via interceptor do EF Core).
+- Toda tabela tem `created_at`, exceto `order_items` (vale o do pedido) e `store_settings` (só `updated_at`); tabelas
+  editáveis têm `updated_at` (mantido pela aplicação, via interceptor do EF Core).
+- `created_by` guarda o id do login de quem lançou o registro (o dono ou o próprio cliente). É obrigatório e não tem
+  FK: o histórico continua válido mesmo depois que um login é excluído (RN-19).
 - **Padrão "saldo + extrato"** (D-39): valores lidos com frequência ficam gravados (`customers.balance`,
   `products.stock_quantity`), e as tabelas de movimentação explicam de onde eles vieram. Toda operação que altera
   o saldo/estoque atualiza os dois **na mesma transação**.
@@ -39,9 +42,10 @@ erDiagram
         uuid id PK
         uuid auth_user_id FK "nullable: cliente sem conta"
         text full_name
-        text email "nullable; sincronizado com o login quando há conta"
+        text email "nullable; vazio no pré-cadastro; sincronizado com o login"
         text phone "só dígitos com DDI, ex.: 5541999999999"
         numeric balance "negativo = deve (RN-10)"
+        boolean awaiting_link_review "conta nova aguardando o dono validar o pré-cadastro (RN-22)"
         timestamptz anonymized_at "RN-19"
         timestamptz created_at
         timestamptz updated_at
@@ -142,7 +146,7 @@ erDiagram
         text whatsapp_phone
         text contact_display_name
         text admin_notification_email
-        smallint_array restricted_weekdays "padrão {0,1,6}"
+        int_array restricted_weekdays "padrão {0,1,6}"
         timestamptz updated_at
     }
 ```
@@ -151,7 +155,7 @@ erDiagram
 
 | Tabela | Guarda | Observação |
 |---|---|---|
-| `customers` | Clientes, **com ou sem conta** | `auth_user_id` vazio = cliente cadastrado pelo dono (ex.: comprou no corredor) |
+| `customers` | Clientes, **com ou sem conta** | `auth_user_id` vazio = pré-cadastro do dono, só nome e telefone (ex.: comprou no corredor). O login do dono também tem um cliente (D-64) |
 | `products` | Catálogo e estoque atual | `stock_quantity` é o "saldo" do estoque |
 | `product_images` | Fotos de cada produto | A capa é a de `sort_order = 0` |
 | `stock_movements` | "Extrato" do estoque: cada entrada/saída | Σ `quantity_change` = `stock_quantity` |
@@ -167,13 +171,14 @@ erDiagram
 | Tabela | Restrição |
 |---|---|
 | `customers` | `auth_user_id unique` (quando preenchido), `references auth.users on delete set null`; e-mail único sem diferenciar maiúsculas (`unique index on lower(email) where email is not null`); `balance` default `0` |
-| `products` | `unit_price >= 0`; `stock_quantity >= 0`; `code` único e sequencial (`EC` + 3 dígitos, via sequence); `made_to_order` default `false` |
+| `products` | `unit_price >= 0`; `stock_quantity >= 0`; `code` único e sequencial (`EC` + pelo menos 3 dígitos, via sequence `product_code_seq`: `EC001`…`EC999`, `EC1000`); `made_to_order` default `false` |
 | `product_images` | `unique (product_id, sort_order)`; apagadas junto com o produto (`on delete cascade`) |
 | `stock_movements` | `quantity_change <> 0`; `product_id on delete cascade` (só ocorre com produto nunca vendido, RN-03); `order_id on delete set null` |
 | `orders` | `customer_id on delete restrict` (histórico nunca some) |
 | `order_items` | `quantity > 0`; `product_id on delete restrict` (RN-03); apagados junto com o pedido |
 | `payments`, `credits` | `amount > 0`; `customer_id on delete restrict` |
-| `payment_receipts` | `payment_id on delete set null` (excluir o pagamento devolve o comprovante para `pending`, RN-13) |
+| `credits` | `product_id on delete restrict`: o produto dado em fidelidade fica no histórico (é descontinuado, nunca excluído, RN-03) |
+| `payment_receipts` | `informed_amount > 0`; `payment_id` preenchido **se e somente se** `status = 'accepted'`; FK composta `(payment_id, customer_id)` → `payments (id, customer_id)`: o comprovante só aponta para pagamento do **mesmo cliente**, e um pagamento vem de no máximo um comprovante (índice único); `on delete restrict`: para excluir o pagamento, a API primeiro devolve o comprovante para `pending`, na mesma transação (RN-13) |
 | `store_settings` | `check (id = 1)`; `restricted_weekdays` com valores 0–6 (0 = domingo) |
 
 ## Consistência do "saldo + extrato"
@@ -210,18 +215,46 @@ pedidos `confirmed` do mais antigo (`confirmed_at`) para o mais novo. Cada pedid
 
 | Quando | O que faz |
 |---|---|
-| E-mail confirmado (`email_confirmed_at` passa a ter valor) | Se existe `customer` sem conta com o mesmo e-mail → **liga** (`auth_user_id`) e completa nome/telefone vazios. Senão → **cria** o `customer` com nome e telefone de `raw_user_meta_data` |
+| E-mail confirmado (`email_confirmed_at` passa a ter valor) | **Cria** o `customer` do login com nome, e-mail e telefone de `raw_user_meta_data`. **Nunca liga** a um pré-cadastro: se o telefone bater com o de um `customer` sem conta e não anonimizado, o cliente novo nasce com `awaiting_link_review = true` e espera a decisão do dono (RN-22, ADM-22). Roda uma vez por login: confirmar de novo não cria outro cliente |
 | E-mail alterado e confirmado | Atualiza `customers.email` |
 
-- A ligação automática usa **só e-mail confirmado**. Ligação por telefone é feita manualmente pelo dono (ADM-22),
-  porque telefone não é verificado (evita alguém herdar o histórico de outra pessoa).
+- **Nome e telefone vêm do formulário de cadastro: nunca confiar neles como chegam.**
+  - Nome: sem caracteres de controle, sem espaços nas pontas e com no máximo 120 caracteres. Se vier vazio, usa a
+    parte do e-mail antes do `@`; em último caso, "Cliente". Nas telas, PDFs e exportações, sempre tratado como texto
+    (nunca como HTML, link ou fórmula de planilha).
+  - Telefone: só dígitos e com DDI. Se a pessoa digitar só DDD + número (10 ou 11 dígitos), o trigger acrescenta o
+    `55`; com DDI, precisa ter 12 ou 13 dígitos. Fora disso, o telefone fica vazio.
+- Funções: `private.create_customer_for_auth_user()` e `private.sync_customer_email_from_auth_user()`,
+  triggers `customers_create_on_confirmed_login` e `customers_sync_email_on_login_email_change`.
+  Ficam no schema `private`, que a Data API do Supabase não expõe, com `security definer` e `search_path` vazio
+  (todo nome no corpo da função vem com o schema, ex.: `public.customers`).
+- **A ligação com o pré-cadastro é sempre do dono (D-63).** O trigger só marca a suspeita (`awaiting_link_review`)
+  comparando o telefone, que é exato (mesmo formato com DDI dos dois lados): a API grava o telefone do pré-cadastro
+  com a mesma regra do trigger. A sugestão é avaliada **uma vez**, quando a conta é confirmada: um pré-cadastro feito
+  depois não bloqueia uma conta que já existe (o dono liga manualmente, se quiser).
+- O cliente só é criado depois do e-mail confirmado, então a confirmação de e-mail precisa ficar **ligada** no
+  Supabase Auth (doc 08).
+- **Um cadastro nunca é bloqueado pelos triggers (D-58):**
+  - e-mail já em uso por outro cliente → o cliente novo é criado sem e-mail (e a troca de e-mail não é copiada),
+    para o dono resolver manualmente;
+  - login sem e-mail → nada acontece;
+  - qualquer erro inesperado vira um *warning* no log do Postgres, só com o id do login e o código do erro
+    (`sqlstate`), porque a mensagem poderia conter o e-mail. O login fica sem cliente e o dono resolve (ADM-22).
 - Sem views no MVP: consultas de calendário e métricas ficam na aplicação.
 
-## RLS (Row Level Security)
+## RLS (Row Level Security) e Data API fechada
 
-- **RLS ativo em todas as tabelas de `public`, sem políticas** para os papéis `anon` e `authenticated`.
+- **RLS ativo em todas as tabelas de `public`, sem políticas** (inclusive `__EFMigrationsHistory`).
   Efeito: a Data API do Supabase (acessível com a chave pública) não lê nem grava nada.
 - A API acessa o banco com um usuário próprio (dono das tabelas / bypass de RLS) e aplica a autorização em código (ver 05 e 07).
+- Além do RLS, a migration revoga os privilégios de `anon`, `authenticated` e `service_role` sobre tabelas,
+  sequências e funções de `public` — inclusive para objetos criados no futuro (`alter default privileges`) — e sobre
+  o schema `private`. As funções de `private` também não podem ser executadas por `PUBLIC`. Defesa em dobro.
+- **Funções novas:** criar em `private`. Se alguma precisar ficar em `public`, revogar `execute` de `public` na mesma
+  migration: o PostgreSQL libera funções novas para todos por padrão. O teste `DataApiLockDownTests` falha se isso
+  for esquecido.
+- A migration roda como `postgres` e só controla os objetos que esse papel cria; os padrões internos do Supabase
+  (papel `supabase_admin`) continuam como estão. Por isso o doc 08 também manda **desligar a Data API** no painel.
 
 ## Storage (Supabase)
 
@@ -236,7 +269,24 @@ Futuro: mover os comprovantes para um armazenamento pessoal do dono.
 
 ## Migrations
 
-- **EF Core migrations** em `EscoSeller.Infra.Data`, aplicadas no deploy (ou manualmente no início).
-- O que o EF não modela (FK para `auth.users`, triggers, RLS, índice em `lower(email)`, buckets) vai como **SQL bruto**
-  dentro das migrations, com o `Down` correspondente.
-- O schema `auth` é excluído do modelo do EF.
+- **EF Core migrations** em `EscoSeller.Infra.Data/Migrations`, aplicadas manualmente pelo dono com um script SQL
+  idempotente gerado pelo `dotnet ef` e executado no SQL Editor do Supabase (passo a passo no doc 08).
+  - `InitialSchema`: gerada pelo EF a partir das entidades e configurações (`Configurations/`).
+  - `SupabaseIntegration`: SQL escrito à mão para o que o EF não modela — FKs para `auth.users`, triggers,
+    índice único em `lower(email)`, a linha única de `store_settings`, RLS e revogação de privilégios.
+- **Voltar atrás (`Down`)** da `SupabaseIntegration` remove triggers, funções, o schema `private`, as FKs para
+  `auth.users` e o índice de e-mail, mas **mantém** o RLS, os privilégios revogados e a linha de `store_settings`:
+  voltar uma migration nunca pode abrir a Data API nem apagar a configuração da loja. O `Down` da `InitialSchema`
+  apaga as tabelas **com os dados**: em produção, só com backup recente.
+- Nomes de tabelas e colunas em `snake_case` automaticamente (`EFCore.NamingConventions`); enums gravados como texto
+  em `snake_case` (`awaiting_customer_approval`), com `check` gerado a partir do próprio enum.
+- Concorrência otimista: `uint Version` mapeado para a coluna de sistema `xmin` (`IsRowVersion`).
+- O schema `auth` é excluído do modelo do EF. Nos testes, um "stub" recria só o que as migrations usam dele.
+- Os buckets do Storage são criados pelo painel do Supabase, não por migration.
+
+## Scripts (`src/back-end/database/`)
+
+| Arquivo | Uso |
+|---|---|
+| `check-consistency.sql` | Conferência do "saldo + extrato": lista clientes e produtos cujo valor gravado não bate com as movimentações. Nenhuma linha = tudo certo. Só leitura, pode rodar em produção (SQL Editor do Supabase) |
+| `seed-development.sql` | Dados fictícios para desenvolvimento local e testes. **Nunca** rodar em produção |
