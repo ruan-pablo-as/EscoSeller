@@ -1,4 +1,6 @@
 using EscoSeller.WebApi.Configuration;
+using EscoSeller.WebApi.Endpoints;
+using EscoSeller.WebApi.Errors;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,9 +11,14 @@ if (!string.IsNullOrWhiteSpace(renderPort))
 }
 
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<RuleViolationHandler>();
 builder.Services.AddHealthChecks();
 builder.Services.AddFrontendCors(builder.Configuration);
 builder.Services.AddProxyForwardedHeaders();
+builder.Services.AddDatabase(builder.Configuration, builder.Environment);
+builder.Services.AddSupabaseAuthentication(builder.Configuration, builder.Environment);
+builder.Services.AddAccessPolicies();
+builder.Services.AddUseCases();
 
 var app = builder.Build();
 
@@ -19,7 +26,10 @@ app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseCors(CorsSetup.FrontendPolicy);
+app.UseAuthentication();
+app.UseAuthorization();
 
-app.MapHealthChecks("/api/health");
+app.MapHealthChecks("/api/health").AllowAnonymous();
+app.MapMeEndpoints();
 
 await app.RunAsync();
