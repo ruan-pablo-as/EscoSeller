@@ -45,7 +45,7 @@ autorização da API estar correta. Configurações obrigatórias:
 | Base directory | `src/front-end` |
 | Build, publish, redirects e headers | Definidos em `src/front-end/netlify.toml` (app + Storybook, fallback de SPA, headers de segurança). O Netlify instala as dependências sozinho antes do build — confirmar no log do primeiro deploy |
 | Versão do Node | **Node 26 LTS** (D-54), definida em `src/front-end/.nvmrc` — fonte única, lida pelo Netlify e pelo CI. Não criar a variável `NODE_VERSION` no Netlify: ela sobrescreveria o `.nvmrc`. Trocar de versão = mudar o `.nvmrc` e o major do `@types/node` juntos, só para versões LTS |
-| Env vars | `VITE_API_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_BRAND_NAME`, `VITE_BRAND_ASSETS_URL` |
+| Env vars | `VITE_API_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_BRAND_NAME`, `VITE_BRAND_ASSETS_URL`. O Vite grava os valores no build: depois de mudar uma variável, é preciso um novo deploy |
 
 ## Storybook — no mesmo site, em `/storybook/`
 - O build do Netlify (`src/front-end/netlify.toml`) gera o app em `dist/` e o Storybook em `dist/storybook/`.
@@ -81,11 +81,10 @@ nada deve ser gravado em disco local (arquivos vão para o Supabase Storage).
 ## Banco e Auth — Supabase
 - Projeto `EscoSeller`, região **Canada (Central) `ca-central-1`** (D-53): quem conversa com o banco é a API, e o
   Render gratuito não tem região na América do Sul; com a API no leste dos EUA, o banco fica a poucos milissegundos.
-- **Conexão da API:** usar a string do **pooler (Supavisor) em modo sessão**, que funciona em IPv4.
-  A conexão direta pode ser apenas IPv6. Confirmar no painel do Supabase ao configurar.
-- Auth: habilitar confirmação de e-mail (obrigatória: o cliente só é criado depois dela), só o provedor de e-mail e
-  senha, configurar **SMTP próprio**, URLs de redirecionamento
-  (`https://<site>.netlify.app/*` e `http://localhost:5173/*`), e personalizar os templates em pt-BR.
+- **Conexão da API:** pela string do **pooler (Supavisor) em modo sessão**, que funciona em IPv4 (a conexão direta
+  pode ser apenas IPv6), com o usuário próprio da API e TLS verificado (D-65). Passo a passo em "Fase 2" abaixo.
+- Auth: confirmação de e-mail obrigatória (o cliente só é criado depois dela), só o provedor de e-mail e senha,
+  **SMTP próprio** (Brevo, já configurado), política de senha, URL do site e templates em pt-BR — ver "Fase 2" abaixo.
 - Storage: criar buckets `product-images` (público), `payment-receipts` (privado) e `brand-assets` (público, D-35).
 - Atenção à pausa por inatividade do plano gratuito.
 
@@ -149,6 +148,101 @@ finally {
   e revogações de propósito (doc 04).
 - O `seed-development.sql` **não** é aplicado em produção.
 - Antes de aplicar, rode os testes localmente (`dotnet test`, com o Docker Desktop aberto) ou confira o CI do PR.
+
+### Fase 2: Auth, usuário da API e variáveis (feito pelo dono, depois do merge)
+Nenhum destes passos coloca senha ou chave no git, no chat ou no terminal.
+
+**1. Supabase Auth** (no painel, em *Authentication*):
+- **URL Configuration:** *Site URL* = `https://escoseller.netlify.app`; em *Redirect URLs*, só
+  `https://escoseller.netlify.app/**`. Os e-mails apontam para o *Site URL* (D-67). Para testar um link de e-mail no
+  computador, troque o começo do endereço por `http://localhost:5173` antes de abrir.
+- **Sign In / Providers → Email**
+  (`https://supabase.com/dashboard/project/<projeto>/auth/providers?provider=Email`):
+  - *Confirm email* ligado (já feito na Fase 1);
+  - tamanho mínimo da senha **8** e exigência de **letras e números** (o front confere a mesma regra);
+  - **Require current password when changing password** ligado: é o servidor que confere a senha atual na tela
+    "Minha conta" (D-67). O link de recuperação de senha continua funcionando sem a senha atual;
+  - a reautenticação por código ao trocar a senha fica **desligada**: o front não tem essa tela;
+  - **Secure email change** fica **ligado** (é o padrão): o site não troca e-mail, mas o Supabase aceita o pedido de
+    qualquer sessão aberta, e com essa opção os dois endereços precisam confirmar a troca.
+- **Emails → Templates:** em *Confirm signup* e *Reset password*, colar o conteúdo de
+  `docs/supabase/email-templates/` (assunto no comentário de cada arquivo; trocar `[NOME DA LOJA]` pelo nome da loja).
+- **Rate Limits:** *Rate limit for sending emails* = **12** por hora. O plano gratuito do Brevo envia até 300 e-mails
+  por dia (12 × 24 = 288), e o limite segura quem tentar gastar a cota com cadastros falsos.
+
+**2. Aplicar a migration `ApiDatabaseRole`:** passos 1 e 2 de "Aplicar as migrations" acima (o script idempotente
+pula o que já foi aplicado). Ela cria o usuário `escoseller_api` **sem login** e com os privilégios mínimos (doc 04).
+
+**3. Definir a senha do usuário da API**, no SQL Editor. A função temporária gera a senha dentro do banco: ela não fica
+no texto da consulta nem no log de comandos, e aparece uma única vez no resultado.
+
+Antes, confira que o banco não grava os comandos de dentro das funções:
+```sql
+select name, setting from pg_settings where name in ('pgaudit.log', 'pg_stat_statements.track');
+```
+O esperado é `none` para `pgaudit.log` (ou a linha nem aparecer) e `top` para `pg_stat_statements.track`. Se vier outro
+valor, pare e traga o resultado para análise: o `alter role` com a senha poderia ir para um log.
+
+Depois, gere a senha:
+```sql
+create function pg_temp.set_api_password() returns text language plpgsql as $$
+declare new_password text := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+begin
+  execute format('alter role escoseller_api with login password %L', new_password);
+  return new_password;
+end $$;
+select pg_temp.set_api_password();
+```
+Copie o resultado direto para o passo 4. Rodar de novo gera outra senha (e a anterior deixa de valer): é assim que se
+troca a senha se ela vazar.
+
+**4. Render** → serviço `escoseller` → *Environment*:
+- `ConnectionStrings__Default` =
+  `Host=<host do Session pooler>;Port=5432;Database=postgres;Username=escoseller_api.<projeto>;Password=<senha do passo 3>;SSL Mode=VerifyFull;Maximum Pool Size=5`
+  - o host está em *Connect → Session pooler*; `<projeto>` é o id do projeto (o mesmo da URL do painel);
+  - o certificado raiz do Supabase já vai junto da API (`Certificates/`, válido até 26/04/2031), por isso não há
+    `Root Certificate` na string;
+  - `Maximum Pool Size=5` limita as conexões abertas pela API (o padrão do Npgsql, 100, passa do que o pooler do
+    plano gratuito aceita).
+- `Supabase__Url` = `https://<projeto>.supabase.co`.
+- Salvar e esperar o deploy. Se a API não subir, o log do Render diz qual variável falta.
+
+**5. Netlify** → *Site configuration → Environment variables*:
+- `VITE_SUPABASE_URL` = `https://<projeto>.supabase.co`;
+- `VITE_SUPABASE_PUBLISHABLE_KEY` = a chave *publishable* (*Project Settings → API Keys*). **Nunca** a *secret*;
+- apagar `VITE_SUPABASE_ANON_KEY`, se existir, e disparar um novo deploy.
+
+**6. Criar a conta do dono e marcá-la como dono.**
+- Antes do cadastro, em *Authentication → Users*, procure o seu e-mail. Se aparecer um usuário **não confirmado** que
+  você não criou, apague-o: alguém pode ter cadastrado o seu e-mail com uma senha dele (doc 07).
+- O cadastro pelo site já é o teste do fluxo: "Criar conta" → o e-mail chega (olhar o spam) → "Confirmar meu e-mail"
+  → o site pede o login (D-71) → entrar com a **sua** senha → área do cliente. Entrar com a senha que você escolheu é
+  a prova de que a conta é sua.
+- Depois, só no SQL Editor (o comando tem o seu e-mail, então nunca vai para arquivo do repositório):
+  ```sql
+  update store_settings set owner_user_id = (select id from auth.users where email = '<seu e-mail>');
+  ```
+- Não crie contas de teste em produção: cada conta confirmada vira um cliente, e apagar cliente só chega na Fase 6.
+- **Fechar o cadastro (D-72):** com a sua conta criada e marcada como dono, desligar *Authentication → Sign In /
+  Providers → Allow new users to sign up* e salvar. Fica fechado até a Fase 4, quando a vitrine abre. Login e
+  recuperação de senha de quem já tem conta continuam funcionando.
+
+**7. Conferir:**
+- no SQL Editor, `select rolcanlogin, rolsuper, rolbypassrls from pg_roles where rolname = 'escoseller_api';` →
+  `true`, `false`, `false`; e `select owner_user_id is not null from store_settings;` → `true`;
+- o usuário da API não cria tabelas nem lê os logins; a consulta abaixo deve voltar `false` nas três colunas:
+  ```sql
+  select has_schema_privilege('escoseller_api', 'public', 'create'),
+         has_schema_privilege('escoseller_api', 'auth', 'usage'),
+         has_table_privilege('escoseller_api', 'auth.users', 'select');
+  ```
+- `https://escoseller.onrender.com/api/me/profile` sem login → **401**;
+- "Criar conta" no site, com o **seu** e-mail (assim, se o cadastro ainda estiver aberto, nada é criado nem enviado a
+  outra pessoa) → "O cadastro está fechado no momento." (D-72);
+- no site, com a conta do dono: o cabeçalho mostra o seu nome; o atalho "Painel do dono" aparece; "Minha conta" salva
+  nome e telefone; trocar a senha com a senha atual **errada** dá "A senha atual está incorreta."; sair → "Esqueci a
+  senha" → e-mail → "Continuar" → o site mostra o seu e-mail → nova senha → o site pede o login → entrar com a senha
+  nova.
 
 ## E-mail — sem domínio próprio (D-21)
 - Mesmo SMTP usado pelo Supabase Auth (confirmação/recuperação) e pela API (comprovantes, avisos RN-18, lote).

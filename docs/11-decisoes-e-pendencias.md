@@ -68,6 +68,14 @@
 | D-62 | 2026-12-06 | Migrations aplicadas pelo SQL Editor do Supabase com o script idempotente do `dotnet ef`, gerado fora do repositório; pela linha de comando, só com `VerifyFull` e senha lida sem eco | A senha do banco não passa pela máquina, pelo terminal nem pelo chat |
 | D-63 | 2026-12-06 | Pré-cadastro só com nome e telefone, sem e-mail; telefone obrigatório no cadastro do site; **sem ligação automática**: conta nova com telefone igual ao de um pré-cadastro fica `awaiting_link_review`, sem fazer pedidos, até o dono ligar ou marcar "outra pessoa" (ADM-22); a tela orienta a chamar o dono no WhatsApp | Resolve o P-14: o telefone não é verificado e o e-mail deixava alguém herdar o histórico de outra pessoa. Bloquear pedidos é mais simples que um status de pedido novo (sem mexer em estoque nem saldo) |
 | D-64 | 2026-12-06 | O login do dono também é cliente (o trigger cria o `customer` dele) e o front oferece um atalho para alternar entre área do cliente e painel do dono | Resolve o P-15: o dono pode comprar e testar a loja como cliente sem trocar de conta |
+| D-65 | 2026-12-06 | A API conecta ao banco com um usuário próprio, `escoseller_api`: sem superusuário nem `bypassrls`, políticas de RLS só para ele, `update` em `store_settings` só nas colunas editáveis (nunca `owner_user_id`) e senha gerada pelo dono no SQL Editor. Conexão pelo pooler de sessão com `SSL Mode=VerifyFull` e o certificado raiz público do Supabase junto da API | Notas da Fase 1. Menor privilégio: um erro ou injeção na API não escolhe o dono, não lê o schema `auth` nem altera tabelas; a senha não passa pelo chat nem pelo terminal |
+| D-66 | 2026-12-06 | JWT do Supabase validado pelas chaves públicas do projeto (JWKS, só ES256/RS256), emissor derivado de `Supabase__Url`, audiência `authenticated`, tolerância de 30 s, login anônimo recusado. No front, só o `@supabase/auth-js` | Nenhum segredo compartilhado na API (o segredo HS256 antigo não vale); o front nem tem um cliente capaz de consultar tabelas |
+| D-67 | 2026-12-06 | Fluxos de conta: links de e-mail com `token_hash`, usados só quando a pessoa toca no botão da tela; templates pt-BR em `docs/supabase/email-templates`, sem o nome da loja; senha com 8+ caracteres, letras e números; troca de senha com a senha atual conferida pelo Supabase (*Require current password when changing password*) | Antivírus de e-mail abrem links e gastariam o link de uso único; marca fora do repo (D-35); quem pega uma sessão aberta não troca a senha sem saber a atual |
+| D-68 | 2026-12-06 | Exclusão de conta (RN-19) e o aviso de cadastro aguardando validação vão para a Fase 6; o aceite da política de privacidade, para a Fase 11 | Só existe conta aguardando validação quando houver pré-cadastros, e o aviso usa o WhatsApp das configurações da loja (ambos da Fase 6); a exclusão depende do saldo e da anonimização do histórico; a política é escrita na Fase 11 |
+| D-69 | 2026-12-06 | Dono e cliente identificados por consulta ao banco a cada requisição, sem claims próprias no token; a API é fechada por padrão (toda rota exige login, exceto as marcadas como públicas) | Trocar o dono ou anonimizar um cliente vale na hora; um endpoint novo esquecido sem política não fica aberto |
+| D-70 | 2026-12-06 | Endpoints em Minimal APIs, um arquivo por área em `WebApi/Endpoints/`, com a política de acesso no grupo de rotas; sem controllers. OpenAPI só quando tiver quem o use. Substitui a parte "controllers" da D-50 | Menos cerimônia para endpoints finos que só chamam um caso de uso; a política declarada uma vez por área |
+| D-71 | 2026-12-07 | Links de e-mail nunca deixam a pessoa logada: a confirmação termina no login com a senha; a recuperação mostra o e-mail da conta, troca a senha, encerra **todas** as sessões da conta e termina no login com a senha nova | Quem cadastra o e-mail de outra pessoa escolhe a senha e não deve ganhar uma conta confirmada por ela; um link de outra conta enviado de propósito não deixa ninguém na conta errada; quem tinha a senha antiga perde o acesso |
+| D-72 | 2026-12-07 | Cadastro de novas contas fechado no Supabase Auth (*Allow new users to sign up* desligado) logo depois de criada a conta do dono; reabre na Fase 4, junto com o CAPTCHA | Sem vitrine, o cadastro aberto só serve para contas falsas, cadastros com o e-mail de outra pessoa e gasto da cota de e-mails. Login e recuperação de senha de quem já tem conta continuam funcionando |
 
 ## Pendências
 
@@ -88,15 +96,20 @@
 | P-13 | README também em inglês | Resolvida (D-37) |
 | P-14 | RN-22: manter a ligação **automática** por e-mail confirmado? Risco apontado na revisão de segurança: alguém que conhece o e-mail de um cliente cadastrado pelo dono cria a conta antes dele, com uma senha própria; quando o cliente clica no link de confirmação, a conta é ligada ao cadastro dele e quem a criou passa a ver o histórico e a fazer pedidos no saldo dele | Resolvida (D-63): sem ligação automática; o dono valida cada ligação |
 | P-15 | O login do dono também vira cliente (o trigger cria um `customer` quando ele confirma o e-mail). Como tratar? | Resolvida (D-64): o dono também é cliente, com atalho para alternar entre as áreas |
+| P-16 | Quando atualizar o Storybook para a versão 11? | Aguardando: a documentação automática de props da 11 pede o TypeScript 7.1 (ainda em RC; o projeto usa o 7.0) e a 11.0 tem uma regressão nos trechos de código, corrigida na 11.1. PRs do Dependabot para a 11 ficam abertos, sem merge, até lá |
+| P-17 | Fechar o cadastro de novas contas (*Allow new users to sign up*) depois de criar a conta do dono, até a Fase 4? Recomendado pela revisão de segurança: sem vitrine ainda, o cadastro aberto só serve para contas falsas, cadastros com o e-mail de outra pessoa e gasto da cota de e-mails | Resolvida (D-72) |
 
 ## Notas para as próximas fases
 
-Itens das revisões da Fase 1 que só fazem sentido quando o código chegar lá:
+Itens das revisões que só fazem sentido quando o código chegar lá (os já feitos viram decisões, como a D-65):
 
 | Fase | Nota |
 |---|---|
-| 2 | A API conecta com um usuário próprio do banco, com só os privilégios de que precisa, em vez do `postgres` |
-| 2 | Conexão com `SSL Mode=VerifyFull` e o certificado raiz do Supabase (público; pode ir na imagem Docker) |
-| 2 | RN-19: anonimizar o cliente (inclusive `notes` e arquivos de comprovante) **antes** de excluir o login |
-| 4 | Pedidos falsos podem esgotar o estoque: CAPTCHA no cadastro (gratuito, RNF-06) e limite de pedidos em aberto por cliente |
+| 6 | RN-19: anonimizar o cliente (inclusive `notes` e arquivos de comprovante) **antes** de excluir o login (D-68) |
+| 6 | Aviso fixo de cadastro aguardando validação, com o botão do WhatsApp da loja (RN-22, D-68; tela em docs/06) |
+| 11 | Aceite da política de privacidade no cadastro (D-68) |
+| 11 | CSP junto com a decisão sobre o Storybook na mesma origem do site (doc 07) |
+| 4 | Pedidos falsos podem esgotar o estoque: CAPTCHA no cadastro e na recuperação de senha (gratuito, RNF-06; o Supabase Auth aceita CAPTCHA nos dois) e limite de pedidos em aberto por cliente |
+| 4 | Religar *Allow new users to sign up* no Supabase quando a vitrine e o CAPTCHA estiverem no ar (D-72) |
+| 4 | Opcional: limpar logins não confirmados há mais de alguns dias (job `pg_cron` no Supabase), para um e-mail cadastrado por outra pessoa não ficar preso |
 | 3 em diante | Nome do cliente é texto não confiável: telas, PDFs, e-mails e CSV nunca o interpretam como HTML, link ou fórmula |

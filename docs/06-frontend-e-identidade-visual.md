@@ -12,11 +12,11 @@
 | Estilo | Tailwind CSS v4 consumindo os design tokens (CSS variables); estados do React Aria estilizados por atributo (`data-[pressed]:`, `data-[focus-visible]:`...). A paleta padrão do Tailwind é removida: só existem classes dos tokens |
 | Fontes | Servidas pelo próprio site via Fontsource (licença OFL), sem chamadas ao Google Fonts (privacidade/LGPD) |
 | Gráficos | Recharts (métricas) |
-| Auth | `@supabase/supabase-js` **apenas** para login, cadastro, sessão e recuperação de senha |
+| Auth | `@supabase/auth-js` **apenas** para login, cadastro, sessão e recuperação de senha (`lib/authClient.ts`). Só o cliente de Auth: o front não tem como consultar tabelas (D-66) |
 | Carrinho | Estado local persistido em `localStorage` (por usuário) |
 
 Variáveis de ambiente do front (públicas por natureza, nunca segredos):
-`VITE_API_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (chave pública/publishable),
+`VITE_API_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (chave *publishable* do Supabase, nunca a *secret*),
 `VITE_BRAND_NAME` (nome exibido) e `VITE_BRAND_ASSETS_URL` (URL pública do bucket `brand-assets`).
 
 ### Marca fora do repositório (D-35)
@@ -113,18 +113,24 @@ abaixo dela.
 src/front-end/src/
 ├── styles/        tokens.css, globals.css                 ← base de tudo
 ├── components/
-│   ├── ui/        peças genéricas: Button, Card, Badge, TextField (prontas); Dialog, Money, EmptyState (futuras)
-│   └── layout/    AppShell, BottomNav, Sidebar, PageHeader, Section
+│   ├── ui/        peças genéricas: Button, ButtonLink, Link, Card, Badge, Alert, TextField, LoadingMessage
+│   │              (prontas); Dialog, Money, EmptyState (futuras)
+│   ├── form/      ligação com o React Hook Form: FormTextField (pronta)
+│   └── layout/    CenteredPage (pronta); AppShell, BottomNav, Sidebar, PageHeader, Section (futuras)
 ├── features/      uma pasta por domínio, cada uma com index.ts público
+│   ├── auth/      sessão (AuthProvider, useAuth), guardas de rota, formulários de entrada, cadastro e senha,
+│   │              telas dos links de e-mail (ConfirmEmailPanel, ResetPasswordPanel)
+│   ├── account/   MyProfileCard, ProfileForm, useMyProfile, RequireOwner
+│   ├── shell/     CustomerLayout, AdminLayout, AppHeader, OwnerSwitch (moldura das áreas logadas)
+│   ├── health/    ApiStatus, LiveApiStatus (servidor acordando / online)
 │   ├── catalog/   ProductCard, ProductGrid, useProducts
 │   ├── cart/      CartDrawer, CartLine, useCart
 │   ├── orders/    OrderCard, OrderList, ApprovalBanner
 │   ├── finance/   PixCard, BalanceCard, ReceiptUploadDialog
-│   ├── account/   ProfileForm, ChangePasswordForm
 │   └── admin-*/   produtos, pedidos, financeiro, calendário, métricas, clientes
 ├── pages/         só montam peças, sem lógica própria
-├── lib/           brand, env, cx (classes), formatadores (money, date); futuros: apiClient, supabase (auth)
-└── app/           rotas, providers (query, auth, tema)
+├── lib/           brand, env, cx (classes), format (dinheiro, data, telefone), phone, apiClient, authClient
+└── app/           rotas e providers (idioma, TanStack Query, sessão)
 ```
 
 Regras:
@@ -220,6 +226,39 @@ O visual genérico vem dos padrões que todo mundo repete, não da biblioteca em
 
 ## Telas
 
+### Rotas e acesso (Fase 2)
+Caminhos em inglês (docs/12); os textos das telas em pt-BR.
+
+| Rota | Tela | Quem acessa |
+|---|---|---|
+| `/` | Início: marca, "Entrar", "Criar conta" e status da API | Visitante (logado vai para `/shop`) |
+| `/login` | Entrar | Visitante |
+| `/sign-up` | Criar conta: nome, telefone com DDD, e-mail, senha e confirmação | Visitante |
+| `/forgot-password` | Esqueci a senha | Visitante |
+| `/auth/confirm` | Confirmar e-mail (link do e-mail de cadastro) | Qualquer um com o link |
+| `/auth/reset-password` | Criar nova senha (link do e-mail de recuperação) | Qualquer um com o link |
+| `/shop`, `/account` | Área do cliente: Comprar e Minha conta | Logado com cadastro de cliente |
+| `/admin` | Painel do dono | Só o dono |
+
+- Rota logada sem sessão leva a `/login` e, depois de entrar, volta para onde a pessoa estava (só caminhos internos).
+- **Links dos e-mails (D-67):** `/auth/confirm` e `/auth/reset-password` só usam o link quando a pessoa toca no
+  botão ("Confirmar meu e-mail" / "Continuar"). Antivírus de e-mail abrem links sozinhos; sem o botão, eles
+  gastariam o link de uso único antes da pessoa.
+- **Links nunca deixam a pessoa logada (D-71):** depois de confirmar o e-mail, o site vai para `/login` com o aviso
+  "E-mail confirmado! Entre com a sua senha.". Na recuperação, a tela mostra o e-mail da conta do link; depois de
+  salvar, encerra todas as sessões da conta e vai para `/login` com "Senha alterada. Entre com a senha nova.".
+- **Mensagens que não entregam contas:** "Esqueci a senha" responde igual exista ou não o e-mail, inclusive quando o
+  Supabase limita os e-mails (doc 07).
+- **Cabeçalho da área do cliente** mostra o nome da conta aberta.
+- **Erros ao abrir a área do cliente:** conta sem cadastro de cliente (a API responde 403/404) mostra "Sua conta ainda
+  não está pronta para comprar. Fale com a loja para liberar." e o botão "Sair"; sessão recusada (401) mostra "Sua
+  sessão expirou. Entre de novo."; servidor fora do ar mostra "Tentar de novo". Se o perfil já carregou, uma falha ao
+  atualizá-lo em segundo plano não tira a pessoa da página.
+- O cadastro diz em uma linha para que servem nome, telefone e e-mail (doc 07) e termina com o aviso para conferir o
+  e-mail, **inclusive o spam** (e-mail sem domínio próprio, D-21).
+- **Cadastro fechado até a Fase 4 (D-72):** `/sign-up` continua no ar, mas o Supabase recusa o cadastro e o formulário
+  mostra "O cadastro está fechado no momento.".
+
 ### Cliente (mobile-first, navegação inferior)
 Abas: **Comprar** · **Meus pedidos** · **Minha conta** · **Sair**.
 
@@ -229,8 +268,9 @@ Abas: **Comprar** · **Meus pedidos** · **Minha conta** · **Sair**.
    preço, disponibilidade, seletor de quantidade e data de recebimento → "Adicionar".
 3. **Carrinho (gaveta/modal):** linhas produto + data + qtd, observação, total, "Confirmar pedido".
 4. **Meus pedidos:** aguardando minha aprovação (destaque) · em aberto · pagos; editar/cancelar.
-5. **Minha conta:** dados pessoais, alterar senha, excluir conta.
-6. **Cadastro aguardando validação (RN-22):** enquanto a conta espera o dono validar o pré-cadastro, um aviso fixo no
+5. **Minha conta:** dados pessoais (nome e telefone; o e-mail aparece, mas não muda), alterar senha (pede a atual)
+   e, na Fase 6, excluir conta (RN-19, D-68).
+6. **Cadastro aguardando validação (RN-22, Fase 6, D-68):** enquanto a conta espera o dono validar o pré-cadastro, um aviso fixo no
    topo de **Comprar** diz que a loja precisa confirmar o cadastro antes do primeiro pedido, com o botão
    "Falar no WhatsApp para agilizar" (contato da loja, CLI-04). A vitrine aparece, mas "Adicionar" e
    "Confirmar pedido" ficam desabilitados com o mesmo motivo.

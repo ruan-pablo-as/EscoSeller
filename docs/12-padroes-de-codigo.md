@@ -58,6 +58,10 @@ Teste rápido: **apague o comentário. O código ainda é claro?** Se não, o pr
 | Configurações da loja | `StoreSettings` |
 | Pré-cadastro (cliente sem conta) | `Customer` com `AuthUserId` vazio |
 | Aguardando validação do pré-cadastro | `AwaitingLinkReview` |
+| Login (conta do Supabase Auth) · id do login | `AuthUser` · `AuthUserId` (o `sub` do token) |
+| O que o login pode acessar (dono e/ou cliente) | `UserAccess` |
+| Meus dados (perfil do cliente logado) | `MyProfile` |
+| Área do cliente · Painel do dono | `CustomerLayout` (`/shop`) · `AdminLayout` (`/admin`) |
 
 ## 4. Tamanho e forma (heurísticas)
 
