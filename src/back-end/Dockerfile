@@ -1,5 +1,6 @@
 # Build context: src/back-end (Render "Root Directory").
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# Exact versions, so every build uses the same runtime and each .NET patch arrives as a Dependabot PR (D-76).
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405 AS build
 WORKDIR /src
 ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 
@@ -16,7 +17,7 @@ RUN dotnet restore EscoSeller.WebApi/EscoSeller.WebApi.csproj
 COPY . .
 RUN dotnet publish EscoSeller.WebApi/EscoSeller.WebApi.csproj -c Release -o /app/publish --no-restore -p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16 AS runtime
 WORKDIR /app
 COPY --from=build /app/publish .
 # Non-root user provided by the official image.
