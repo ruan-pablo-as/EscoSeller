@@ -5,8 +5,9 @@
 Sales system for a small cookie business: a storefront and ordering flow for customers, balance tracking with Pix
 payments, and an owner dashboard for products, stock, payments, credits, a production calendar and metrics.
 
-**Status:** Phase 2 (authentication and account) — sign-up with e-mail confirmation, login, password recovery and
-"My account", on top of the Phase 1 data model. Products, orders and payments come in the next phases.
+**Status:** Phase 2 (authentication and account) complete — login, password recovery and "My account" in
+production, on top of the Phase 1 data model. Sign-up stays closed until the storefront opens (Phase 4). Next: the
+owner's product catalog (Phase 3).
 
 ## Stack
 React + Vite + TypeScript, React Aria Components, Tailwind, Storybook (Netlify) · ASP.NET Core .NET 10 (Render) ·

@@ -125,7 +125,11 @@ numa transação: se der erro, ela não fica pela metade. Se o Supabase recusar 
   ```
 - `select tgname from pg_trigger where tgrelid = 'auth.users'::regclass and tgname like 'customers_%';` deve voltar
   os **2** triggers;
-- no **Table Editor**, as tabelas aparecem com o selo de RLS ativo.
+- a consulta abaixo deve voltar **vazia** (nenhuma tabela sem RLS). No **Table Editor**, nenhuma tabela pode aparecer
+  com o aviso *Unrestricted*, que o Supabase mostra só nas tabelas **sem** RLS:
+  ```sql
+  select tablename from pg_tables where schemaname = 'public' and not rowsecurity;
+  ```
 
 **Alternativa pela linha de comando** (só se o SQL Editor não servir): usar o **Session pooler** (Connect → Session
 pooler), com TLS verificado (`SSL Mode=VerifyFull` + certificado raiz baixado em Project Settings → Database → SSL

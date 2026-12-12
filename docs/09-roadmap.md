@@ -35,11 +35,11 @@ Cada fase termina com algo utilizável e testado. Agentes indicados entre parên
 de conferência de saldo e estoque bate com os dados de seed.
 
 ## Fase 2 — Autenticação e conta (`frontend-react`, `backend-dotnet`, `security-reviewer`)
-> **Em andamento.** Pronto no código: usuário próprio da API no banco (D-65), JWT validado pelas chaves públicas
-> (D-66), `GET/PUT /api/me/profile`, telas de entrada, cadastro, confirmação, recuperação e "Minha conta" (D-67),
-> área do cliente e painel do dono com o atalho (D-64). Revisões de código e de segurança feitas e achados corrigidos
-> (links de e-mail terminam no login, D-71). Falta: os passos do dono em docs/08 ("Fase 2"), inclusive fechar o
-> cadastro até a Fase 4 (D-72), e a conferência em produção.
+> **Concluída em 2026-12-12.** Usuário próprio da API no banco (D-65), JWT validado pelas chaves públicas (D-66),
+> `GET/PUT /api/me/profile`, telas de entrada, cadastro, confirmação, recuperação e "Minha conta" (D-67), área do
+> cliente e painel do dono com o atalho (D-64), links de e-mail que terminam no login (D-71) e 127 testes no
+> back-end. Migrations `ApiDatabaseRole` e `PhoneWithoutDialingPrefix` aplicadas, conta do dono criada pelo site,
+> cadastro fechado até a Fase 4 (D-72) e conferências de produção do doc 08 feitas.
 
 - CLI-01, CLI-02: cadastro, confirmação, login, recuperação, edição de perfil e troca de senha.
 - Validação JWT na API, políticas `AdminOnly`/`CustomerOnly`.
