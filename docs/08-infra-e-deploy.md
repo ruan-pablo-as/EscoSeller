@@ -56,7 +56,7 @@ autorização da API estar correta. Configurações obrigatórias:
 | Configuração | Valor |
 |---|---|
 | Root directory | `src/back-end` |
-| Dockerfile | `src/back-end/Dockerfile`, multi-stage: `sdk:10.0` para build, `aspnet:10.0` para runtime, usuário não-root |
+| Dockerfile | `src/back-end/Dockerfile`, multi-stage: `sdk` para build e `aspnet` para runtime, com a versão exata fixada (ex.: `aspnet:10.0.16`, D-76), usuário não-root |
 | Porta | O Render define `PORT`; `Program.cs` passa a escutar nela |
 | Health check | `/api/health` |
 | Env vars | ver tabela em 05 |
@@ -262,14 +262,27 @@ troca a senha se ela vazar.
 | `backend-ci` | Todo PR · push na `main` que toca `src/back-end/**` | restore, build, testes (Testcontainers a partir da Fase 1) e `docker build` da imagem do Render |
 | `frontend-ci` | Todo PR · push na `main` que toca `src/front-end/**` | `npm ci`, `npm run check` (lint, cores, tipos, testes), build do app e do Storybook |
 | `secret-scan` | Todo PR · todo push na `main` | gitleaks CLI em todo o histórico do git |
+| `db-backup` | agendado (semanal) | `pg_dump` do Supabase, **criptografado** (ex.: `age`) antes de sair do runner, enviado a um destino privado (repositório privado separado ou armazenamento do dono). **Nunca** como artefato deste repo: artefatos de repo público podem ser baixados por terceiros |
 
 - **Nos PRs os três workflows sempre rodam** (sem filtro de caminho): um check obrigatório que é pulado fica
   "pendente" para sempre e travaria PRs que só mexem em docs. Os três podem ser marcados como obrigatórios na `main`.
 - **Dependabot** ignora atualizações *major* de pacotes e imagens do .NET (o projeto fica no .NET 10 LTS, D-02).
   Se mesmo assim aparecer um PR de major, confira o nome da dependência no título e ajuste o `ignore`.
+- **Atualizações do .NET (D-75, D-76):** a cada correção do .NET (em geral uma vez por mês), o Dependabot abre até dois
+  PRs: um com os pacotes `Microsoft.*` do grupo `dotnet` e outro com as imagens `sdk` e `aspnet` do `Dockerfile`.
+  Revisar, esperar o CI e fazer o merge dos dois: o merge da imagem é o que leva o runtime corrigido para o Render.
+  No PR dos pacotes, conferir:
+  - se os fixados como dependência indireta (`Microsoft.EntityFrameworkCore.Relational`, `Microsoft.Bcl.Cryptography`)
+    subiram junto. Ainda não se sabe se o Dependabot os atualiza; se um ficar para trás (o CI falha com NU1109 ou
+    CS1705), subir à mão no mesmo PR, na versão do EF Core;
+  - se o `dotnet-ef` (`dotnet-tools.json`) subiu junto com o EF Core; se não, subir à mão no mesmo PR.
+
+  Um alerta de segurança pode chegar num PR à parte, só com o pacote afetado.
+- **Alertas de segurança:** o GitHub avisa das falhas conhecidas nas dependências (aba *Security → Dependabot*), e o
+  audit do NuGet barra o `dotnet restore` do CI quando um pacote tem vulnerabilidade (D-73). Para receber os alertas
+  por e-mail: GitHub → *Settings → Notifications → Dependabot alerts*.
 - **gitleaks:** versão e SHA-256 ficam fixos em `secret-scan.yml`. O Dependabot não os atualiza: para subir de versão,
   troque os dois juntos, copiando o hash do arquivo de checksums do release oficial.
-| `db-backup` | agendado (semanal) | `pg_dump` do Supabase, **criptografado** (ex.: `age`) antes de sair do runner, enviado a um destino privado (repositório privado separado ou armazenamento do dono). **Nunca** como artefato deste repo: artefatos de repo público podem ser baixados por terceiros |
 
 ## Ambientes
 | Ambiente | Front | API | Banco |
