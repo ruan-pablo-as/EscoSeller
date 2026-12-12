@@ -23,19 +23,23 @@ src/back-end/tests/
                                         PostgreSQL 17 via Testcontainers + stub do Supabase + todas as migrations
 ```
 
-Os testes de `Database/` precisam do **Docker** rodando (localmente, o Docker Desktop; no CI, o runner do GitHub já tem).
+Os testes de `Database/` e de `Api/` (a API em memória conversa com o mesmo banco do Testcontainers) precisam do
+**Docker** rodando (localmente, o Docker Desktop; no CI, o runner do GitHub já tem). Sem ele, esses testes falham
+todos com "Docker is either not running".
 Cada teste roda numa transação desfeita ao final, então um teste nunca enxerga os dados de outro.
 
 Configuração comum em `src/back-end/Directory.Build.props` (.NET 10, nullable, avisos como erro, regras de estilo
 do `.editorconfig` aplicadas no build — ex.: namespace em arquivo, IDE0161) e versões de pacotes centralizadas em
-`Directory.Packages.props`. O `global.json` fixa o SDK 10 e liga o executor de testes
+`Directory.Packages.props`, com pinning transitivo ligado para fixar dependências indiretas com falha de segurança
+(D-73). O `global.json` fixa o SDK 10 e liga o executor de testes
 Microsoft.Testing.Platform (exigido pelo xUnit v3 no .NET 10). Nos projetos de teste, nomes com `_` são permitidos
 (`tests/.editorconfig`). Os testes de dependências falham se Domain ou Application passarem a usar EF Core,
 ASP.NET, Supabase ou outra camada — a regra de ouro acima vira teste.
 
-O `Program.cs` só registra o que já é usado (ProblemDetails, health check, CORS, proxy do Render). Controllers,
-autenticação/autorização e OpenAPI entram junto com os primeiros endpoints que precisarem deles (Fase 2), para não
-existir configuração sem efeito.
+O `Program.cs` só registra o que já é usado: ProblemDetails e erros de regra, health check, CORS, proxy do Render,
+banco, autenticação, autorização e casos de uso, cada grupo num método de extensão em `Configuration/`. Os endpoints
+são **Minimal APIs**, um arquivo por área em `Endpoints/` (ex.: `MeEndpoints.cs`), sem controllers; a política de
+acesso fica no grupo de rotas (`/api/me` inteiro exige `CustomerOnly`) (D-70). OpenAPI entra quando tiver quem o use.
 
 ## Bibliotecas
 
@@ -60,17 +64,26 @@ Moq (histórico de telemetria).
 
 ## Autenticação e autorização
 
-1. O front faz login no **Supabase Auth** e recebe um JWT de vida curta (renovado pelo `supabase-js`).
+1. O front faz login no **Supabase Auth** e recebe um JWT de vida curta (renovado pelo `@supabase/auth-js`).
 2. Toda chamada à API envia `Authorization: Bearer <access_token>`.
-3. A API valida com `Microsoft.AspNetCore.Authentication.JwtBearer`:
-   - assinatura pelas **chaves públicas (JWKS)** do projeto Supabase;
-   - `iss` = URL do Auth do projeto, `aud` = `authenticated`, expiração.
-   - Confirmar na doc atual do Supabase o endpoint de JWKS e o algoritmo das signing keys.
+3. A API valida com `Microsoft.AspNetCore.Authentication.JwtBearer` (`Configuration/AuthenticationSetup.cs`):
+   - assinatura pelas **chaves públicas (JWKS)** do projeto, baixadas e renovadas pelo próprio handler a partir de
+     `<Supabase__Url>/auth/v1/.well-known/openid-configuration`, a cada **1 hora** (o padrão seria 12 h). Depois de
+     revogar uma chave no painel do Supabase, reinicie a API no Render para ela parar de aceitar tokens antigos na
+     hora. O projeto assina com **ES256** (EC P-256, conferido em 2026-12-06). A API aceita só algoritmos assimétricos (ES256/RS256): não precisa de segredo, e um token
+     assinado com segredo compartilhado (HS256) é recusado;
+   - `iss` = `<Supabase__Url>/auth/v1`, `aud` = `authenticated`, expiração (tolerância de 30 s);
+   - login anônimo (`is_anonymous`) é recusado, mesmo que alguém o ligue no painel por engano.
 4. `sub` do token = id do usuário no Supabase. **Admin** = `sub` igual a `store_settings.owner_user_id` (D-43);
-   **cliente** = existe `customers.auth_user_id = sub`. Ambos lidos do banco (com cache curto), nunca de claims do token.
-   O dono é os dois ao mesmo tempo (D-64). Cliente com `awaiting_link_review` não cria pedidos (RN-22).
-5. Políticas: `CustomerOnly`, `AdminOnly`. Todo endpoint de cliente filtra por `customer_id = sub`
-   (um cliente nunca acessa dados de outro — testar isso explicitamente).
+   **cliente** = existe `customers.auth_user_id = sub`, não anonimizado. Ambos lidos do banco **a cada requisição**
+   (uma leitura só, dividida entre a política e o caso de uso), nunca de claims do token: uma decisão do dono vale
+   na hora (D-69). O dono é os dois ao mesmo tempo (D-64). Cliente com `awaiting_link_review` não cria pedidos (RN-22).
+5. Políticas: `CustomerOnly`, `AdminOnly` (`Authorization/`). **Fechado por padrão:** endpoint sem regra própria
+   exige login; o que for público declara `AllowAnonymous` (hoje, só `/api/health`). Todo endpoint de cliente filtra
+   pelo `sub` do token, nunca por um id na URL (um cliente nunca acessa dados de outro — testado em
+   `ProfileEndpointsTests`).
+6. Entrada inválida (FluentValidation) e regra quebrada (`DomainRuleException`) viram 400 em ProblemDetails, com as
+   mensagens por campo em camelCase (`Errors/RuleViolationHandler.cs`).
 
 ## Convenções da API
 
@@ -92,7 +105,7 @@ Moq (histórico de telemetria).
 ### Cliente (`/api/me/...`)
 | Método | Rota | Requisito |
 |---|---|---|
-| GET/PUT | `/api/me/profile` | CLI-02 |
+| GET/PUT | `/api/me/profile` (nome, e-mail, telefone, `isOwner`, `isAwaitingLinkReview`; o PUT muda nome e telefone) | CLI-02 |
 | GET | `/api/me/balance` | CLI-05 |
 | GET | `/api/me/pix` | CLI-03 (BR Code + valor) |
 | GET | `/api/me/statement.pdf` | CLI-05, RN-17 |
@@ -103,7 +116,7 @@ Moq (histórico de telemetria).
 | PUT | `/api/me/orders/{id}` | CLI-14 |
 | POST | `/api/me/orders/{id}/cancel` | CLI-14 |
 | POST | `/api/me/orders/{id}/approve` · `/reject` | CLI-12 |
-| DELETE | `/api/me/account` | LGPD (ver 07) |
+| DELETE | `/api/me/account` | LGPD, RN-19 (Fase 6, D-68) |
 
 ### Admin (`/api/admin/...`)
 | Método | Rota | Requisito |
@@ -127,10 +140,10 @@ Moq (histórico de telemetria).
 
 | Variável | Uso |
 |---|---|
-| `ConnectionStrings__Default` | Postgres do Supabase (via pooler de sessão; ver 08), com `SSL Mode=VerifyFull` e o certificado raiz do Supabase. A partir da Fase 2, com um usuário próprio da API em vez do `postgres` (doc 11, notas) |
-| `Supabase__Url` | URL do projeto (JWKS, Storage) |
-| `Supabase__ServiceRoleKey` | Storage server-side. **Nunca** vai para o front |
-| `Auth__Issuer`, `Auth__Audience` | Validação do JWT |
+| `ConnectionStrings__Default` | Postgres do Supabase pelo pooler de sessão, com o usuário da API (`escoseller_api.<projeto>`) e `SSL Mode=VerifyFull` (modelo no doc 08). Em produção a API não sobe sem `VerifyFull`; sem `Root Certificate`, usa o certificado raiz do Supabase que vai junto da API (`Certificates/`, válido até 26/04/2031) |
+| `Supabase__Url` | URL do projeto (`https://<projeto>.supabase.co`): dela saem o emissor do token e as chaves (JWKS). Obrigatória em produção |
+| `Auth__Audience` | Opcional; padrão `authenticated` |
+| `Supabase__ServiceRoleKey` | A partir da Fase 6 (Storage e exclusão de conta). **Nunca** vai para o front |
 | `Cors__AllowedOrigins__0`, `__1`... | Domínio(s) do front liberados no CORS (barra no final é removida automaticamente) |
 | `PORT` | Porta definida pelo Render (lida em `Program.cs`); local usa 5080 (`launchSettings.json`) |
 | `Smtp__Host`, `Smtp__Port`, `Smtp__User`, `Smtp__Password`, `Smtp__From` | E-mail |

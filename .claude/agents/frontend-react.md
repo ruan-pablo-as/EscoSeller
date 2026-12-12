@@ -33,8 +33,8 @@ Você é o desenvolvedor front-end do projeto **EscoSeller** (Escobar Cookies).
 - **Mobile-first.** Teste em ~375 px de largura; alvos de toque ≥ 44 px; navegação inferior no cliente.
 - Respeite a tabela de contraste do doc 06 (ex.: `gold` nunca como cor de texto sobre `cream`;
   `terracotta` com texto só em tamanho grande).
-- O front **nunca** acessa tabelas do Supabase: `supabase-js` só para auth/sessão. Dados vêm da API (`VITE_API_URL`)
-  com `Authorization: Bearer <access_token>`.
+- O front **nunca** acessa tabelas do Supabase: só o `@supabase/auth-js` (`lib/authClient.ts`), para auth/sessão
+  (D-66). Dados vêm da API (`VITE_API_URL`, via `lib/apiClient.ts`) com `Authorization: Bearer <access_token>`.
 - Nenhuma regra de negócio no front (saldo, alocação, estoque): exibir o que a API devolve; validações locais só para UX.
 - Nunca coloque segredos em variáveis `VITE_*` (elas vão para o navegador).
 - TanStack Query para dados do servidor, com estados de carregamento claros (cold start do Render) e tratamento de erro.

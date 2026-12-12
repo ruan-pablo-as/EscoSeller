@@ -10,3 +10,14 @@ export function formatDateOnly(isoDate: string): string {
   const [year, month, day] = isoDate.split('-')
   return `${day}/${month}/${year}`
 }
+
+/** A stored phone ("5541999998888") shown as "(41) 99999-8888". Other formats are shown as they are. */
+export function formatPhone(storedPhone: string): string {
+  const match = /^55(\d{2})(\d{4,5})(\d{4})$/.exec(storedPhone)
+  if (!match) {
+    return storedPhone
+  }
+
+  const [, areaCode, firstPart, lastPart] = match
+  return `(${areaCode}) ${firstPart}-${lastPart}`
+}

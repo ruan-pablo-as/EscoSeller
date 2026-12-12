@@ -5,8 +5,8 @@
 Sales system for a small cookie business: a storefront and ordering flow for customers, balance tracking with Pix
 payments, and an owner dashboard for products, stock, payments, credits, a production calendar and metrics.
 
-**Status:** Phase 0 (foundation) — project structure, design tokens, first UI pieces, health check and CI.
-No business features yet.
+**Status:** Phase 2 (authentication and account) — sign-up with e-mail confirmation, login, password recovery and
+"My account", on top of the Phase 1 data model. Products, orders and payments come in the next phases.
 
 ## Stack
 React + Vite + TypeScript, React Aria Components, Tailwind, Storybook (Netlify) · ASP.NET Core .NET 10 (Render) ·
@@ -14,7 +14,8 @@ Supabase (Postgres, Auth, Storage).
 
 ## Quick start
 
-Requirements: Node 26 (version in `src/front-end/.nvmrc`), .NET 10 SDK.
+Requirements: Node 26 (version in `src/front-end/.nvmrc`), .NET 10 SDK and Docker Desktop (the back-end tests start a
+PostgreSQL container).
 
 ```bash
 cd src/front-end

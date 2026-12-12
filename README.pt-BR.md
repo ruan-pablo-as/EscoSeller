@@ -5,8 +5,8 @@
 Sistema de vendas para um pequeno negócio de cookies: vitrine e pedidos para clientes, controle de saldo via Pix
 e painel do dono com produtos, estoque, pagamentos, créditos, calendário de produção e métricas.
 
-**Status:** Fase 0 (fundação) — estrutura do projeto, design tokens, primeiras peças de interface, health check e CI.
-Ainda sem funcionalidades de negócio.
+**Status:** Fase 2 (autenticação e conta) — cadastro com confirmação de e-mail, login, recuperação de senha e
+"Minha conta", sobre o modelo de dados da Fase 1. Produtos, pedidos e pagamentos chegam nas próximas fases.
 
 ## Stack
 React + Vite + TypeScript, React Aria Components, Tailwind, Storybook (Netlify) · ASP.NET Core .NET 10 (Render) ·
@@ -14,7 +14,8 @@ Supabase (Postgres, Auth, Storage).
 
 ## Como rodar
 
-Requisitos: Node 26 (versão em `src/front-end/.nvmrc`), .NET 10 SDK.
+Requisitos: Node 26 (versão em `src/front-end/.nvmrc`), .NET 10 SDK e Docker Desktop (os testes do back-end sobem um
+PostgreSQL em contêiner).
 
 ```bash
 cd src/front-end

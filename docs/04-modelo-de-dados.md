@@ -222,8 +222,9 @@ pedidos `confirmed` do mais antigo (`confirmed_at`) para o mais novo. Cada pedid
   - Nome: sem caracteres de controle, sem espaços nas pontas e com no máximo 120 caracteres. Se vier vazio, usa a
     parte do e-mail antes do `@`; em último caso, "Cliente". Nas telas, PDFs e exportações, sempre tratado como texto
     (nunca como HTML, link ou fórmula de planilha).
-  - Telefone: só dígitos e com DDI. Se a pessoa digitar só DDD + número (10 ou 11 dígitos), o trigger acrescenta o
-    `55`; com DDI, precisa ter 12 ou 13 dígitos. Fora disso, o telefone fica vazio.
+  - Telefone: só dígitos e com DDI. Zeros no começo são prefixo de discagem (`041…`, `0055…`) e saem. Se sobrar só
+    DDD + número (10 ou 11 dígitos), o trigger acrescenta o `55`; com DDI, precisa ter 12 ou 13 dígitos e começar com
+    `55`. Fora disso, o telefone fica vazio. A API e o front usam a mesma regra.
 - Funções: `private.create_customer_for_auth_user()` e `private.sync_customer_email_from_auth_user()`,
   triggers `customers_create_on_confirmed_login` e `customers_sync_email_on_login_email_change`.
   Ficam no schema `private`, que a Data API do Supabase não expõe, com `security definer` e `search_path` vazio
@@ -244,9 +245,18 @@ pedidos `confirmed` do mais antigo (`confirmed_at`) para o mais novo. Cada pedid
 
 ## RLS (Row Level Security) e Data API fechada
 
-- **RLS ativo em todas as tabelas de `public`, sem políticas** (inclusive `__EFMigrationsHistory`).
-  Efeito: a Data API do Supabase (acessível com a chave pública) não lê nem grava nada.
-- A API acessa o banco com um usuário próprio (dono das tabelas / bypass de RLS) e aplica a autorização em código (ver 05 e 07).
+- **RLS ativo em todas as tabelas de `public`** (inclusive `__EFMigrationsHistory`), e a **única política** de cada
+  tabela é a do usuário da API. Efeito: a Data API do Supabase (acessível com a chave pública) não lê nem grava nada.
+- **Usuário da API (`escoseller_api`, D-65):** a migration `ApiDatabaseRole` cria o papel **sem login** e sem
+  poderes especiais (sem `superuser`, `bypassrls`, `createrole`); o dono liga o login e define a senha no SQL Editor
+  (doc 08), então nenhuma senha entra no repositório. O papel tem:
+  - `select/insert/update/delete` nas tabelas do negócio e uso das sequências, pela política `api_full_access`;
+  - em `store_settings`, só leitura e `update` das colunas editáveis: **não altera `owner_user_id`** (o dono só
+    muda por SQL, doc 07), não cria nem apaga a linha;
+  - nada em `__EFMigrationsHistory`, no schema `auth` nem nas funções de `private`; não cria tabelas.
+  
+  A autorização por cliente/dono fica no código (ver 05 e 07). **Tabela nova:** a migration dela precisa dar o
+  `grant` e criar a política `api_full_access`; o teste `ApiDatabaseRoleTests` falha se isso for esquecido.
 - Além do RLS, a migration revoga os privilégios de `anon`, `authenticated` e `service_role` sobre tabelas,
   sequências e funções de `public` — inclusive para objetos criados no futuro (`alter default privileges`) — e sobre
   o schema `private`. As funções de `private` também não podem ser executadas por `PUBLIC`. Defesa em dobro.
@@ -274,6 +284,9 @@ Futuro: mover os comprovantes para um armazenamento pessoal do dono.
   - `InitialSchema`: gerada pelo EF a partir das entidades e configurações (`Configurations/`).
   - `SupabaseIntegration`: SQL escrito à mão para o que o EF não modela — FKs para `auth.users`, triggers,
     índice único em `lower(email)`, a linha única de `store_settings`, RLS e revogação de privilégios.
+  - `ApiDatabaseRole` (Fase 2): o usuário da API, seus privilégios e as políticas de RLS dele (seção acima).
+  - `PhoneWithoutDialingPrefix` (Fase 2): o trigger de cadastro passa a tirar os zeros de discagem e a exigir o `55`
+    em telefones com DDI, a mesma regra da API. O `Down` volta à regra anterior.
 - **Voltar atrás (`Down`)** da `SupabaseIntegration` remove triggers, funções, o schema `private`, as FKs para
   `auth.users` e o índice de e-mail, mas **mantém** o RLS, os privilégios revogados e a linha de `store_settings`:
   voltar uma migration nunca pode abrir a Data API nem apagar a configuração da loja. O `Down` da `InitialSchema`

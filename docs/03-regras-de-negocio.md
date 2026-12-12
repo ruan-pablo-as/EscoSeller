@@ -192,6 +192,8 @@ saldo = Σ pagamentos + Σ créditos − Σ total dos pedidos confirmed
     - **Outra pessoa:** o cliente novo é liberado e segue como cliente normal.
 - Se o telefone não bater com nenhum pré-cadastro, a conta já nasce liberada. O admin ainda pode ligar manualmente
   qualquer pré-cadastro a uma conta (ADM-22), com as mesmas regras.
+- Trocar o telefone depois, em "Minha conta", para o de um pré-cadastro tem o mesmo efeito: a conta volta a
+  **aguardar a validação**. Sem isso, bastaria se cadastrar com outro telefone e trocá-lo em seguida.
 
 ## Métricas (ADM-17)
 

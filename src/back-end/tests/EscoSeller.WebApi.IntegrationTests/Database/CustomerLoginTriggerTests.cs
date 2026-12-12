@@ -70,6 +70,8 @@ public sealed class CustomerLoginTriggerTests(DatabaseFixture database)
     [InlineData("+55 (41) 90000-0001", "5541900000001")]
     [InlineData("(41) 90000-0001", "5541900000001")]
     [InlineData("41 3000-0000", "554130000000")]
+    [InlineData("(041) 90000-0001", "5541900000001")]
+    [InlineData("0055 41 90000-0001", "5541900000001")]
     public async Task ConfirmedSignUp_StoresPhoneAsDigitsWithCountryCode(string typedPhone, string storedPhone)
     {
         await using var scope = await database.BeginRolledBackScopeAsync();
@@ -86,6 +88,7 @@ public sealed class CustomerLoginTriggerTests(DatabaseFixture database)
     [InlineData("123")]
     [InlineData("9000-0001")]
     [InlineData("+55 41 90000-0001 ramal 22")]
+    [InlineData("+44 1234 567890")]
     public async Task ConfirmedSignUp_WithInvalidPhone_StoresNoPhone(string typedPhone)
     {
         await using var scope = await database.BeginRolledBackScopeAsync();

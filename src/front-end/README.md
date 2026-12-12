@@ -17,11 +17,13 @@ npm run check                # lint + colors + typecheck + tests
 src/
 ├── styles/       tokens.css (the only place with raw colors), globals.css
 ├── components/
-│   ├── ui/       generic pieces: Button, Card, Badge, TextField (+ .stories.tsx and .test.tsx)
-│   └── layout/   app shell pieces
-├── features/     one folder per domain, public API in index.ts
+│   ├── ui/       generic pieces: Button, ButtonLink, Link, Card, Badge, Alert, TextField, LoadingMessage
+│   │             (+ .stories.tsx and .test.tsx)
+│   ├── form/     React Hook Form bindings: FormTextField
+│   └── layout/   page frames: CenteredPage
+├── features/     one folder per domain (auth, account, shell, health), public API in index.ts
 ├── pages/        only compose pieces
-├── lib/          brand, env, cx (class names), url, formatters
+├── lib/          brand, env, cx (class names), url, formatters, phone, apiClient, authClient
 └── app/          providers and routes
 ```
 

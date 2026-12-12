@@ -1,0 +1,12 @@
+<!--
+  Supabase → Authentication → Emails → "Confirm signup" (docs/08).
+  Assunto: Confirme seu cadastro na [NOME DA LOJA]
+  Troque [NOME DA LOJA] pelo nome da loja ao colar (a marca não fica no repositório, D-35).
+  O link abre /auth/confirm, que só confirma quando a pessoa toca no botão (D-67).
+  O nome digitado no cadastro não entra no e-mail: é texto não confiável (docs/07).
+-->
+<h2>Falta só um passo!</h2>
+<p>Olá!</p>
+<p>Recebemos o seu cadastro na [NOME DA LOJA]. Para ativar a conta, toque no botão abaixo e depois em "Confirmar meu e-mail".</p>
+<p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email">Confirmar meu cadastro</a></p>
+<p>Se não foi você que se cadastrou, é só ignorar este e-mail.</p>

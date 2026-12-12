@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 
@@ -41,6 +42,25 @@ public sealed class CorsTests
         using var response = await SendFromOriginAsync(client, FrontendOrigin);
 
         response.Headers.GetValues(AllowOriginHeader).ShouldBe([FrontendOrigin]);
+    }
+
+    // The browser asks first ("preflight") before a PUT with the login token; without these answers it never sends it.
+    [Fact]
+    public async Task Preflight_ForSavingTheProfileWithTheToken_IsAllowed()
+    {
+        await using var factory = CreateApiAllowingOnly(FrontendOrigin);
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Options, new Uri("/api/me/profile", UriKind.Relative));
+        request.Headers.Add("Origin", FrontendOrigin);
+        request.Headers.Add("Access-Control-Request-Method", "PUT");
+        request.Headers.Add("Access-Control-Request-Headers", "authorization,content-type");
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        response.Headers.GetValues(AllowOriginHeader).ShouldBe([FrontendOrigin]);
+        string.Join(',', response.Headers.GetValues("Access-Control-Allow-Methods")).ShouldContain("PUT");
+        string.Join(',', response.Headers.GetValues("Access-Control-Allow-Headers")).ShouldContain("authorization", Case.Insensitive);
     }
 
     // "Testing" skips appsettings.Development.json, so the only allowed origin is the one set here.
