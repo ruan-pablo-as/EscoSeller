@@ -30,7 +30,8 @@ Cada teste roda numa transação desfeita ao final, então um teste nunca enxerg
 
 Configuração comum em `src/back-end/Directory.Build.props` (.NET 10, nullable, avisos como erro, regras de estilo
 do `.editorconfig` aplicadas no build — ex.: namespace em arquivo, IDE0161) e versões de pacotes centralizadas em
-`Directory.Packages.props`. O `global.json` fixa o SDK 10 e liga o executor de testes
+`Directory.Packages.props`, com pinning transitivo ligado para fixar dependências indiretas com falha de segurança
+(D-73). O `global.json` fixa o SDK 10 e liga o executor de testes
 Microsoft.Testing.Platform (exigido pelo xUnit v3 no .NET 10). Nos projetos de teste, nomes com `_` são permitidos
 (`tests/.editorconfig`). Os testes de dependências falham se Domain ou Application passarem a usar EF Core,
 ASP.NET, Supabase ou outra camada — a regra de ouro acima vira teste.

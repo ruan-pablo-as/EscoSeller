@@ -76,6 +76,7 @@
 | D-70 | 2026-12-06 | Endpoints em Minimal APIs, um arquivo por área em `WebApi/Endpoints/`, com a política de acesso no grupo de rotas; sem controllers. OpenAPI só quando tiver quem o use. Substitui a parte "controllers" da D-50 | Menos cerimônia para endpoints finos que só chamam um caso de uso; a política declarada uma vez por área |
 | D-71 | 2026-12-07 | Links de e-mail nunca deixam a pessoa logada: a confirmação termina no login com a senha; a recuperação mostra o e-mail da conta, troca a senha, encerra **todas** as sessões da conta e termina no login com a senha nova | Quem cadastra o e-mail de outra pessoa escolhe a senha e não deve ganhar uma conta confirmada por ela; um link de outra conta enviado de propósito não deixa ninguém na conta errada; quem tinha a senha antiga perde o acesso |
 | D-72 | 2026-12-07 | Cadastro de novas contas fechado no Supabase Auth (*Allow new users to sign up* desligado) logo depois de criada a conta do dono; reabre na Fase 4, junto com o CAPTCHA | Sem vitrine, o cadastro aberto só serve para contas falsas, cadastros com o e-mail de outra pessoa e gasto da cota de e-mails. Login e recuperação de senha de quem já tem conta continuam funcionando |
+| D-73 | 2026-12-11 | `CentralPackageTransitivePinningEnabled` ligado e `Microsoft.Bcl.Cryptography` fixado em 10.0.16 no grupo *Security* do `Directory.Packages.props`, em vez de subir EF Core e ASP.NET para 10.0.16. O pinning continua ligado depois que a fixação sair (P-18) | O pacote chega pelo `Microsoft.IdentityModel.Tokens` (JwtBearer), que ainda pede o 10.0.2, afetado pela CVE-2026-128145; o audit do NuGet barra o restore. O pacote só encaminha para o runtime: a correção real em produção é o runtime 10.0.16 da imagem Docker, e a fixação libera o audit. Subir EF Core e ASP.NET gerou conflito de versão entre projetos (CS1705), e eles não estão na CVE. O pinning mantém todos os projetos com as mesmas versões |
 
 ## Pendências
 
@@ -98,6 +99,7 @@
 | P-15 | O login do dono também vira cliente (o trigger cria um `customer` quando ele confirma o e-mail). Como tratar? | Resolvida (D-64): o dono também é cliente, com atalho para alternar entre as áreas |
 | P-16 | Quando atualizar o Storybook para a versão 11? | Aguardando: a documentação automática de props da 11 pede o TypeScript 7.1 (ainda em RC; o projeto usa o 7.0) e a 11.0 tem uma regressão nos trechos de código, corrigida na 11.1. PRs do Dependabot para a 11 ficam abertos, sem merge, até lá |
 | P-17 | Fechar o cadastro de novas contas (*Allow new users to sign up*) depois de criar a conta do dono, até a Fase 4? Recomendado pela revisão de segurança: sem vitrine ainda, o cadastro aberto só serve para contas falsas, cadastros com o e-mail de outra pessoa e gasto da cota de e-mails | Resolvida (D-72) |
+| P-18 | Quando remover a fixação do `Microsoft.Bcl.Cryptography` (D-73)? | Aguardando: quando o `Microsoft.IdentityModel.Tokens` passar a pedir 10.0.16 ou mais, remover o item do grupo *Security* e confirmar o audit limpo (`dotnet list package --vulnerable --include-transitive`) |
 
 ## Notas para as próximas fases
 
