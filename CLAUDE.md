@@ -4,9 +4,9 @@ Sistema de vendas da **Escobar Cookies**: o dono (único administrador) gerencia
 pedidos, pagamentos e créditos; os clientes (colegas de trabalho, em sua maioria) montam pedidos
 com data de recebimento por item, acompanham o saldo devedor e pagam via Pix.
 
-> Estado atual: **Fase 2 em andamento** — front no Netlify (`https://escoseller.netlify.app`), API no Render
-> (`https://escoseller.onrender.com`) e modelo de dados aplicado no Supabase. O código de autenticação e conta está
-> na branch `feat/fase-2-autenticacao-e-conta`; depois do merge, o dono aplica os passos de "Fase 2" do doc 08.
+> Estado atual: **Fase 2 concluída** — front no Netlify (`https://escoseller.netlify.app`), API no Render
+> (`https://escoseller.onrender.com`) e banco no Supabase, com autenticação e "Minha conta" em produção e o cadastro
+> de novas contas fechado até a Fase 4 (D-72). Próxima: Fase 3, catálogo do admin.
 > Siga o roadmap (`docs/09-roadmap.md`) e só avance de fase quando o usuário pedir.
 >
 > Verificação: front `npm run check && npm run build` em `src/front-end`; back-end `dotnet build && dotnet test` em
