@@ -29,7 +29,7 @@ export function ChangePasswordForm() {
     setIsSaved(false)
     const { error } = await authClient.updateUser({ password, current_password: currentPassword })
     if (isAuthError(error) && error.code === WRONG_CURRENT_PASSWORD_CODE) {
-      setError('currentPassword', { message: 'A senha atual está incorreta.' })
+      setError('currentPassword', { message: 'A senha atual está incorreta.' }, { shouldFocus: true })
       return
     }
     if (error) {

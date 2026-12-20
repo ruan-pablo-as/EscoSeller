@@ -1,3 +1,4 @@
+import type { Ref } from 'react'
 import {
   composeRenderProps,
   FieldError,
@@ -14,6 +15,7 @@ export interface TextFieldProps extends Omit<AriaTextFieldProps, 'children'> {
   description?: string
   errorMessage?: string
   placeholder?: string
+  inputRef?: Ref<HTMLInputElement>
 }
 
 const inputBox = 'min-h-12 rounded-control border-2 border-border bg-surface px-4 text-base text-text outline-none'
@@ -24,14 +26,22 @@ const inputStates = cx(
   'data-[disabled]:opacity-50',
 )
 
-export function TextField({ label, description, errorMessage, placeholder, className, ...props }: TextFieldProps) {
+export function TextField({
+  label,
+  description,
+  errorMessage,
+  placeholder,
+  inputRef,
+  className,
+  ...props
+}: TextFieldProps) {
   return (
     <AriaTextField
       {...props}
       className={composeRenderProps(className, (customClassName) => cx('flex flex-col gap-1', customClassName))}
     >
       <Label className="text-sm font-extrabold text-text">{label}</Label>
-      <Input placeholder={placeholder} className={cx(inputBox, inputStates)} />
+      <Input ref={inputRef} placeholder={placeholder} className={cx(inputBox, inputStates)} />
       {description && (
         <Text slot="description" className="text-sm text-text-muted">
           {description}
