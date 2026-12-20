@@ -17,7 +17,7 @@ namespace EscoSeller.Infra.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -511,7 +511,7 @@ namespace EscoSeller.Infra.Data.Migrations
 
                     b.ToTable("products", null, t =>
                         {
-                            t.HasCheckConstraint("ck_products_status", "status in ('active', 'inactive', 'discontinued')");
+                            t.HasCheckConstraint("ck_products_status", "status in ('draft', 'active', 'inactive', 'discontinued')");
 
                             t.HasCheckConstraint("ck_products_stock_quantity_not_negative", "stock_quantity >= 0");
 

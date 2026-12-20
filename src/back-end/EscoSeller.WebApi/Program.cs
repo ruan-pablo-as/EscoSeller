@@ -12,6 +12,8 @@ if (!string.IsNullOrWhiteSpace(renderPort))
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<RuleViolationHandler>();
+builder.Services.AddExceptionHandler<ConcurrentChangeHandler>();
+builder.Services.AddJsonConventions();
 builder.Services.AddHealthChecks();
 builder.Services.AddFrontendCors(builder.Configuration);
 builder.Services.AddProxyForwardedHeaders();
@@ -31,5 +33,6 @@ app.UseAuthorization();
 
 app.MapHealthChecks("/api/health").AllowAnonymous();
 app.MapMeEndpoints();
+app.MapAdminProductEndpoints();
 
 await app.RunAsync();
