@@ -115,7 +115,8 @@ src/front-end/src/
 ├── components/
 │   ├── ui/        peças genéricas: Button, ButtonLink, Link, Card, Badge, Alert, TextField, LoadingMessage
 │   │              (prontas); Dialog, Money, EmptyState (futuras)
-│   ├── form/      ligação com o React Hook Form: FormTextField (pronta)
+│   ├── form/      ligação com o React Hook Form: FormTextField (pronta; leva o foco ao primeiro campo com erro
+│   │              de validação; erro vindo do servidor pede `setError` com `shouldFocus: true`)
 │   └── layout/    CenteredPage (pronta); AppShell, BottomNav, Sidebar, PageHeader, Section (futuras)
 ├── features/      uma pasta por domínio, cada uma com index.ts público
 │   ├── auth/      sessão (AuthProvider, useAuth), guardas de rota, formulários de entrada, cadastro e senha,

@@ -61,13 +61,27 @@ describe('ProfileForm (CLI-02)', () => {
     expect(JSON.parse(init.body)).toEqual({ fullName: 'Ana Maria Souza', phone: '(41) 99999-8888' })
   })
 
-  it('shows the message of the API next to the field it is about', async () => {
+  it('shows the message of the API next to its field and moves the focus there', async () => {
     apiAnswers(400, { title: 'Confira os dados informados.', errors: { phone: ['Informe um telefone com DDD.'] } })
     renderForm()
 
     await saveName('Ana Maria Souza')
 
     expect(await screen.findByText('Informe um telefone com DDD.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Telefone (WhatsApp)')).toHaveFocus()
+  })
+
+  it('moves the focus to the first field when the API refuses more than one', async () => {
+    apiAnswers(400, {
+      title: 'Confira os dados informados.',
+      errors: { fullName: ['Informe o seu nome.'], phone: ['Informe um telefone com DDD.'] },
+    })
+    renderForm()
+
+    await saveName('Ana Maria Souza')
+
+    expect(await screen.findByText('Informe um telefone com DDD.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Nome completo')).toHaveFocus()
   })
 
   it('shows a broken business rule that is not about a single field', async () => {

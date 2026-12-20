@@ -40,6 +40,7 @@ describe('ChangePasswordForm', () => {
     await changePassword('senha-errada1', 'biscoito2027')
 
     expect(await screen.findByText('A senha atual está incorreta.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Senha atual')).toHaveFocus()
     expect(screen.queryByText('Senha alterada.')).not.toBeInTheDocument()
   })
 })

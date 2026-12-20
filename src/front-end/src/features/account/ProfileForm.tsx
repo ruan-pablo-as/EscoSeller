@@ -12,6 +12,7 @@ import { useUpdateMyProfile } from './useUpdateMyProfile'
 
 const profileSchema = z.object({ fullName: fullNameSchema, phone: phoneSchema })
 type ProfileValues = z.infer<typeof profileSchema>
+// Same order as on the screen: the first one with an error gets the focus.
 const PROFILE_FIELDS = ['fullName', 'phone'] as const
 
 const COULD_NOT_SAVE = 'Não foi possível salvar agora. Tente de novo em instantes.'
@@ -50,7 +51,8 @@ export function ProfileForm({ profile }: ProfileFormProps) {
     for (const field of PROFILE_FIELDS) {
       const message = error.fieldError(field)
       if (message) {
-        setError(field, { message })
+        const isFirstError = !wasShownOnAField
+        setError(field, { message }, { shouldFocus: isFirstError })
         wasShownOnAField = true
       }
     }
