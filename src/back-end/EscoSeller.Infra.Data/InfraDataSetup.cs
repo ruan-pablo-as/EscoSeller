@@ -1,5 +1,6 @@
 using EscoSeller.Application.Access;
 using EscoSeller.Application.Customers;
+using EscoSeller.Application.Products;
 using EscoSeller.Infra.Data.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,6 +15,7 @@ public static class InfraDataSetup
     {
         services.AddDbContext<EscoSellerDbContext>(options => EscoSellerDbContext.Configure(options, readConnectionString()));
         services.AddScoped<ICustomerRepository, CustomerRepository>();
+        services.AddScoped<IProductRepository, ProductRepository>();
         services.AddScoped<IUserAccessReader, UserAccessReader>();
         return services;
     }

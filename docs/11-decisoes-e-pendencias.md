@@ -21,7 +21,7 @@
 | D-15 | 2026-11-21 | ~~Pagamentos e créditos alocados FIFO aos pedidos; saldo sempre derivado~~ — substituída por D-39 e D-40 | — |
 | D-16 | 2026-11-21 | PDF: resumo + tabela "a pagar" + pagamentos/créditos recentes + Pix com valor | Legibilidade (usuário delegou a decisão) |
 | D-17 | 2026-11-21 | Documentação em `docs/` como fonte única; agentes apontam para ela | Evita duplicação entre agentes |
-| D-18 | 2026-11-22 | Três status de produto: `active`, `inactive` (visível, "Sem previsão de retorno", pausa temporária), `discontinued` (oculto, não volta). Remoção de produto já vendido = `discontinued` | P-01 respondida |
+| D-18 | 2026-11-22 | Três status de produto: `active`, `inactive` (visível, "Sem previsão de retorno", pausa temporária), `discontinued` (oculto, não volta). Remoção de produto já vendido = `discontinued`. Atualizada pela D-78 (status `draft`) e pela D-79 (`discontinued` tem volta) | P-01 respondida |
 | D-19 | 2026-11-22 | Pedido do admin não pago reserva o estoque na criação e devolve na recusa/cancelamento | P-02 respondida |
 | D-20 | 2026-11-22 | Dias restritos (padrão seg, sáb, dom) e produtos sob encomenda geram aviso para o cliente contatar o dono e e-mail ao dono; o pedido não é bloqueado | P-03 respondida |
 | D-21 | 2026-11-22 | Sem domínio próprio; e-mail via Brevo com remetente verificado | Custo zero; Resend exige domínio para enviar a terceiros |
@@ -81,6 +81,11 @@
 | D-75 | 2026-12-12 | A fixação do `Microsoft.Bcl.Cryptography` (D-73) fica de vez, e o Dependabot a atualiza junto com os outros pacotes do .NET num grupo só (`dotnet`, em `.github/dependabot.yml`), sem PR de major. Resolve a P-18 | Remover a fixação depois só tiraria uma linha: se o `IdentityModel` passar a pedir uma versão maior, o restore falha com erro (NU1109) em vez de rebaixar em silêncio. No grupo, os pacotes fixados como dependência indireta sobem junto com o EF Core e o ASP.NET |
 | D-76 | 2026-12-12 | As imagens do `Dockerfile` ficam com a versão exata (`sdk:10.0.405`, `aspnet:10.0.16`), e o Dependabot abre um PR só com as duas a cada correção do .NET | Com a tag `10.0`, a produção só pegava a correção quando algum merge disparava um deploy, e o Render podia reaproveitar a imagem guardada. Com a versão exata, todo build usa o mesmo runtime, o CI testa a imagem nova antes da produção e o merge do PR da imagem já faz o deploy |
 | D-77 | 2026-12-20 | `overrides` no `package.json` do front força o `glob` 14 dentro do `@joshwooding/vite-plugin-react-docgen-typescript`, até o Storybook 11 entrar (P-16) | O Storybook 10 instala esse gerador de documentação, que pede o `glob` 13, com 4 alertas moderados (nele e no `minimatch`); o `npm audit fix` não resolve. O risco era baixo: a cadeia é só de desenvolvimento, e o projeto usa o gerador padrão (`react-docgen`), então esse nem é carregado. Mas o alerta aberto esconderia um novo. Se um dia ligarmos o `react-docgen-typescript`, testar com o `glob` 14. O Storybook 11 não usa mais essa cadeia |
+| D-78 | 2026-12-20 | Status novo `draft`: todo produto nasce como rascunho, escondido dos clientes, até o dono publicar; depois de sair do rascunho, não volta a ele | Até o `inactive` aparece na vitrine ("Sem previsão de retorno"); sem o rascunho, o produto apareceria sem foto ou como "Esgotado" durante o cadastro |
+| D-79 | 2026-12-20 | Produto descontinuado pode ser reativado, com confirmação. Substitui o "não volta" da D-18 | Desfazer um engano sem recadastrar o produto, o que criaria outro código e separaria o histórico |
+| D-80 | 2026-12-20 | Produto sob encomenda não usa estoque: vende com estoque zero, nunca fica "Esgotado" e o pedido não movimenta o estoque | Pela regra antiga, um produto feito só sob encomenda apareceria sempre como "Esgotado" |
+| D-81 | 2026-12-20 | Produção da semana lançada numa tela só, com todos os produtos, gravada tudo ou nada; correções ficam na página de cada produto | Menos toques na tarefa semanal do dono; um erro no meio não deixa metade lançada |
+| D-82 | 2026-12-20 | Salvar uma página desatualizada é recusado: a tela devolve o `updatedAt` que recebeu e, se o registro mudou depois, a API responde 409 com o aviso para recarregar. Vale agora para os dados e o status dos produtos; pedidos, pagamentos e créditos seguem a mesma regra quando chegarem | O dono usa celular e computador. Na revisão, salvar uma aba antiga fez um preço novo voltar ao antigo sem nenhum aviso: o `xmin` só protege requisições ao mesmo tempo. Movimentação de estoque não muda o `updatedAt`, então uma venda não atrapalha a edição |
 
 ## Pendências
 
@@ -111,6 +116,17 @@ Itens das revisões que só fazem sentido quando o código chegar lá (os já fe
 
 | Fase | Nota |
 |---|---|
+| 3 (telas) | `callApi` (`src/front-end/src/lib/apiClient.ts`) precisa aceitar resposta 204, sem corpo: lançar produção e corrigir estoque respondem assim |
+| 3 (telas) | Produção ou correção enviada duas vezes soma duas vezes: botão desabilitado durante o envio e, se a rede falhar, recarregar o estoque antes de permitir reenviar |
+| 3 (telas) | Dica junto da observação da correção: "não escreva nome de cliente" (RN-23) |
+| 3 (telas) | Se a lista de produtos também trocar status, ela precisa devolver o `updatedAt` de cada produto (hoje só a página do produto devolve, D-82) |
+| 3 (imagens) | Avaliar uma chave que só alcance o Storage, ou uma *secret key* só da API: a `service_role` também administra os logins |
+| 3 (imagens) | Nomes de arquivo aleatórios no bucket público, e excluir um produto apaga também os arquivos dele (RN-03) |
+| 3 (imagens) | Limite pequeno para o corpo das requisições (o padrão do servidor é cerca de 30 MB), com um maior só no envio de arquivos |
+| 4 | A vitrine filtra pelos status que **podem** aparecer (`active` e `inactive`), com DTO próprio e teste: um status novo nunca aparece por esquecimento |
+| 4 | `ApplyStockMovementsAsync` abre a própria transação: adaptar para a confirmação do pedido gravar pedido, saldo e estoque numa só (RN-06) |
+| 4 | Pedido de um produto excluído naquele instante: a chave estrangeira recusa a gravação; responder com um aviso, não com erro 500 |
+| 6 | Pagamento ou crédito enviado duas vezes soma duas vezes: uma chave por envio, com índice único no banco |
 | 6 | RN-19: anonimizar o cliente (inclusive `notes` e arquivos de comprovante) **antes** de excluir o login (D-68) |
 | 6 | Aviso fixo de cadastro aguardando validação, com o botão do WhatsApp da loja (RN-22, D-68; tela em docs/06) |
 | 11 | Aceite da política de privacidade no cadastro (D-68) |
@@ -118,4 +134,5 @@ Itens das revisões que só fazem sentido quando o código chegar lá (os já fe
 | 4 | Pedidos falsos podem esgotar o estoque: CAPTCHA no cadastro e na recuperação de senha (gratuito, RNF-06; o Supabase Auth aceita CAPTCHA nos dois) e limite de pedidos em aberto por cliente |
 | 4 | Religar *Allow new users to sign up* no Supabase quando a vitrine e o CAPTCHA estiverem no ar (D-72) |
 | 4 | Opcional: limpar logins não confirmados há mais de alguns dias (job `pg_cron` no Supabase), para um e-mail cadastrado por outra pessoa não ficar preso |
+| 4 e 5 | Cancelar ou editar um pedido devolve o estoque pelas movimentações do próprio pedido, não pela marca "sob encomenda" atual do produto (RN-08, D-80) |
 | 3 em diante | Nome do cliente é texto não confiável: telas, PDFs, e-mails e CSV nunca o interpretam como HTML, link ou fórmula |

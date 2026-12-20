@@ -51,7 +51,9 @@ de conferência de saldo e estoque bate com os dados de seed.
 
 ## Fase 3 — Catálogo do admin (`backend-dotnet`, `frontend-react`)
 - ADM-01..05: produtos, imagens, status, estoque, remoção.
-**Pronto quando:** admin gerencia produtos e o status reflete corretamente na vitrine (RN-01..03).
+Em três entregas: API de produtos e estoque → telas do painel → imagens (Supabase Storage).
+**Pronto quando:** admin gerencia produtos, estoque e imagens pelo painel, com as regras RN-01..03, RN-21 e RN-23
+testadas. A vitrine que mostra o resultado ao cliente é da Fase 4.
 
 ## Fase 4 — Vitrine e carrinho (`frontend-react`, `backend-dotnet`)
 - CLI-07..11, CLI-17, ADM-20: vitrine, carrinho com data por item, observação, confirmação (RN-06, RN-07),

@@ -47,7 +47,8 @@
   e ninguém herda o histórico ou o fiado de outra pessoa. Vale também para quem troca o telefone em "Minha conta" para
   o de um pré-cadastro: a conta volta a aguardar a revisão.
 - Endpoints `/api/me/*` sempre filtram por `sub` do token. Teste obrigatório: cliente A não lê nem altera dados do cliente B (IDOR).
-- Endpoints `/api/admin/*` exigem `AdminOnly`.
+- Endpoints `/api/admin/*` exigem `AdminOnly`, e os `/api/me/*`, `CustomerOnly`. Um teste percorre todas as rotas registradas
+  e falha se alguma esquecer a política da sua área (`AccessPolicyTests`).
 - Data API do Supabase fechada em três camadas: desligada no painel, RLS ativo sem políticas para os papéis dela em
   `public` e privilégios de `anon`, `authenticated` e `service_role` revogados (doc 04, doc 08).
 - **Usuário próprio da API no banco (`escoseller_api`, D-65):** sem superusuário nem `bypassrls`; as políticas de RLS
@@ -104,7 +105,7 @@ Copiar a aparência de qualquer site é trivial, com ou sem código aberto. As d
   privacidade** e o aceite no cadastro chegam na Fase 11 (D-68).
 - **Pedido de exclusão antes da Fase 6** (ainda sem tela): o dono atende à mão, na ordem da RN-19. (1) Confira que o
   saldo não é negativo. (2) No SQL Editor, anonimize o cliente (e, quando existirem, as observações dos pedidos,
-  pagamentos e comprovantes dele):
+  pagamentos, créditos e comprovantes dele):
   ```sql
   update customers
      set full_name = 'Cliente removido', email = null, phone = null, anonymized_at = now(), updated_at = now()

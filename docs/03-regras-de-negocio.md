@@ -9,12 +9,20 @@ ou na Application.
 
 | Status (`ProductStatus`) | Aparece para o cliente? | Pode ser comprado? | Rótulo exibido | Significado |
 |---|---|---|---|---|
-| `active` | Sim | Sim, se estoque > 0 | — (ou "Esgotado" se estoque = 0) | Venda normal |
+| `draft` | **Não** | Não | — ("Rascunho" no painel) | Em preparação: o dono ainda ajusta preço, fotos e estoque |
+| `active` | Sim | Sim, se estoque > 0 ou sob encomenda (RN-21) | — (ou "Esgotado", RN-02) | Venda normal |
 | `inactive` | Sim | Não | "Sem previsão de retorno" | Pausa temporária por problema interno; provavelmente volta |
-| `discontinued` | **Não** | Não | — | Descontinuado de verdade; não volta |
+| `discontinued` | **Não** | Não | — ("Descontinuado" no painel) | Saiu de linha |
+
+- Todo produto **nasce `draft`** e só aparece para os clientes quando o dono o publica (D-78). Nome e preço já são
+  obrigatórios no rascunho, mas podem mudar a qualquer momento.
+- Do rascunho, o produto vai para qualquer um dos outros três status e **não volta a ser `draft`**. Os outros três trocam
+  entre si, inclusive `discontinued` → `active`: descontinuar por engano tem volta, com confirmação na tela (D-79).
+- Limites do cadastro: nome com até 80 caracteres, em uma linha só; descrição com até 1.000, com quebras de linha se
+  quiser; preço de até R$ 9.999,99.
 
 ### RN-02 — Esgotado
-"Esgotado" **não é status**: é derivado de `stock_quantity = 0` em um produto `active`.
+"Esgotado" **não é status**: é derivado de `stock_quantity = 0` em um produto `active` que **não** é sob encomenda.
 
 ### RN-03 — Remoção
 Produto que aparece em qualquer `order_item` ou que foi dado em crédito de fidelidade (RN-12) não pode ser excluído
@@ -31,13 +39,24 @@ Gerado automaticamente e sequencial no formato `EC001`, `EC002`… (pelo menos 3
 
 ### RN-21 — Produto sob encomenda
 Produto com `made_to_order = true` precisa ser combinado com antecedência: segue a regra de aviso e
-contato da RN-18.
+contato da RN-18. Ele **não usa estoque** (D-80): pode ser comprado com estoque zero, nunca aparece como "Esgotado",
+o pedido não movimenta o estoque dele e ele não recebe produção nem correção. Se já tinha estoque quando foi marcado
+como sob encomenda, a quantidade fica guardada e volta a valer se ele for desmarcado.
 
 ### RN-23 — Movimentação de estoque
 - Toda alteração de `stock_quantity` gera um `stock_movement` com a variação (`quantity_change`, com sinal) e o motivo:
   `production` (entrada da produção), `sale` (pedido confirmado ou reservado), `cancellation` (pedido cancelado/recusado
   ou item removido na edição), `adjustment` (correção manual).
-- `stock_quantity` nunca é editado diretamente, só por movimentações.
+- `stock_quantity` nunca é editado diretamente, só por movimentações. Produto novo começa com zero.
+- **Produção (`production`):** o dono lança a quantidade de vários produtos de uma vez (D-81). Entra tudo ou nada: se um
+  item for inválido, nenhum é lançado.
+- **Correção (`adjustment`):** em um produto, com sinal (+ ou −) e observação opcional. Serve para contagem, perda ou
+  descarte, e nunca deixa o estoque negativo.
+- A observação da correção **não leva nome nem outro dado de cliente**: ela não é ligada a ninguém, então continuaria ali
+  depois da exclusão da conta da pessoa (RN-19).
+- Limites, só contra erro de digitação: 10.000 unidades por lançamento, 200 produtos por produção e 200 caracteres na
+  observação, em uma linha só.
+- `sale` e `cancellation` só nascem de pedidos, nunca de um lançamento manual.
 
 ## Pedidos
 
@@ -62,8 +81,8 @@ contato da RN-18.
 ### RN-06 — Efeitos da confirmação
 Ao entrar em `confirmed`, na **mesma transação**:
 1. `customers.balance` diminui o total do pedido (RN-10);
-2. o estoque de cada item é baixado, com um `stock_movement` de motivo `sale`, exceto se já foi reservado (RN-09);
-   falha a operação inteira se algum item não tiver estoque;
+2. o estoque de cada item é baixado, com um `stock_movement` de motivo `sale`, exceto se já foi reservado (RN-09) ou se
+   o produto é sob encomenda (RN-21); falha a operação inteira se algum item não tiver estoque;
 3. saldo positivo (crédito) do cliente cobre o pedido automaticamente, porque a situação de pagamento é calculada
    sobre o saldo (RN-11).
 
@@ -75,6 +94,8 @@ Horário desejado vai em `notes` do pedido. Dias com restrição: ver RN-18.
 - Permitidos a qualquer momento, pelo cliente ou pelo admin, **enquanto o pedido não estiver quitado integralmente**.
 - Edição ajusta o estoque pela diferença (devolve o que saiu, baixa o que entrou) e o saldo pela diferença do total.
 - Cancelamento devolve todo o estoque do pedido (`stock_movement` `cancellation`) e soma o total de volta ao saldo.
+  A quantidade devolvida é a que o pedido **de fato baixou** (pelas movimentações dele): um item sob encomenda não baixou
+  nada, mesmo que o produto tenha deixado de ser sob encomenda depois.
 - Se parte do pedido já estava quitada, nada extra precisa ser feito: o valor volta sozinho ao saldo e passa a
   cobrir o próximo pedido em aberto, ou fica como crédito disponível.
 
@@ -83,7 +104,7 @@ Horário desejado vai em `notes` do pedido. Dias com restrição: ver RN-18.
 - Lançado **não pago para cliente com conta**: nasce `awaiting_customer_approval` e **já baixa o estoque** (reserva),
   porque os itens geralmente já foram entregues. Ainda não entra no saldo.
 - Lançado **não pago para cliente sem conta** (RN-22): nasce `confirmed`, porque não há quem aprove.
-- Se não houver estoque suficiente, o lançamento falha.
+- Se não houver estoque suficiente, o lançamento falha (produto sob encomenda não usa estoque, RN-21).
 - **Cliente aprova:** o pedido vira `confirmed` e entra no saldo (sem baixar estoque de novo).
 - **Cliente recusa** (ou admin cancela antes da aprovação): o estoque reservado volta.
 
@@ -169,10 +190,10 @@ saldo = Σ pagamentos + Σ créditos − Σ total dos pedidos confirmed
 - Com saldo zero ou positivo: o login é excluído no Supabase (`auth_user_id` fica vazio), o `customer` é
   anonimizado (nome "Cliente removido", e-mail e telefone apagados, `anonymized_at` preenchido) e pedidos, pagamentos
   e créditos continuam no histórico, sem dados pessoais. O admin pode fazer o mesmo manualmente em casos especiais.
-- Ordem: primeiro anonimizar o `customer` — inclusive as observações livres (`notes`) dos pedidos, pagamentos e
-  comprovantes dele, que podem conter dados pessoais — e apagar os arquivos de comprovante; só depois excluir o login.
-  Assim, uma falha no meio do caminho nunca deixa dados pessoais para trás. Um cliente anonimizado nunca entra numa
-  revisão de ligação (RN-22).
+- Ordem: primeiro anonimizar o `customer` — inclusive as observações livres (`notes`) dos pedidos, pagamentos,
+  créditos e comprovantes dele, que podem conter dados pessoais — e apagar os arquivos de comprovante; só depois excluir
+  o login. Assim, uma falha no meio do caminho nunca deixa dados pessoais para trás. Um cliente anonimizado nunca entra
+  numa revisão de ligação (RN-22).
 
 ### RN-22 — Cliente sem conta
 - O admin **pré-cadastra** o cliente só com **nome e telefone** (sem e-mail) e lança pedidos, pagamentos e créditos

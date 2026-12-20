@@ -2,6 +2,11 @@ namespace EscoSeller.Domain.Products;
 
 public sealed class Product
 {
+    public const int NameMaxLength = 80;
+    public const int DescriptionMaxLength = 1000;
+    public const decimal MaxUnitPrice = 9_999.99m;
+    public const string UnitPriceAboveMaxMessage = "Informe um preço de até R$ 9.999,99.";
+
     private readonly List<ProductImage> _images = [];
 
     public Guid Id { get; private set; }
@@ -16,14 +21,149 @@ public sealed class Product
     /// <summary>Changes only through stock movements (RN-23).</summary>
     public int StockQuantity { get; private set; }
 
+    /// <summary>Sold without stock, after the customer talks to the owner (RN-21).</summary>
     public bool IsMadeToOrder { get; private set; }
+
     public ProductStatus Status { get; private set; }
     public IReadOnlyCollection<ProductImage> Images => _images;
     public DateTimeOffset CreatedAt { get; private set; }
+
+    /// <summary>The last change made by the owner. A stock movement does not count: a sale must not get in the way of an edit.</summary>
     public DateTimeOffset UpdatedAt { get; private set; }
+
+    /// <summary>Catches two requests at the same time. A page opened before another change is caught by <see cref="UpdatedAt"/> (docs/04).</summary>
     public uint Version { get; private set; }
+
+    /// <summary>"Esgotado" (RN-02).</summary>
+    public bool IsSoldOut => Status == ProductStatus.Active && !IsMadeToOrder && StockQuantity == 0;
 
     private Product()
     {
+    }
+
+    /// <summary>Every product starts hidden from the customers, with no stock (RN-01, RN-23).</summary>
+    public static Product CreateDraft(ProductData data, DateTimeOffset now)
+    {
+        var product = new Product { Status = ProductStatus.Draft, CreatedAt = now };
+        product.Update(data, now);
+        return product;
+    }
+
+    /// <summary>Nothing changes when some value is invalid. Existing orders keep the old price (RN-04).</summary>
+    public void Update(ProductData data, DateTimeOffset now)
+    {
+        var name = data.Name.Trim();
+        var description = string.IsNullOrWhiteSpace(data.Description) ? null : data.Description.Trim();
+        EnsureNameIsValid(name);
+        EnsureDescriptionIsValid(description);
+        EnsureUnitPriceIsValid(data.UnitPrice);
+
+        Name = name;
+        Description = description;
+        UnitPrice = data.UnitPrice;
+        IsMadeToOrder = data.IsMadeToOrder;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Any change is allowed, except going back to draft (RN-01).</summary>
+    public void ChangeStatus(ProductStatus newStatus, DateTimeOffset now)
+    {
+        if (newStatus == ProductStatus.Draft && Status != ProductStatus.Draft)
+        {
+            throw new DomainRuleException("Um produto que já saiu do rascunho não volta a ele.");
+        }
+
+        Status = newStatus;
+        UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// For units that were just made. The stock changes only when the movement is saved, so two operations at the same
+    /// time never overwrite each other (docs/04).
+    /// </summary>
+    public StockMovement CreateProductionMovement(int quantity, Guid createdBy)
+    {
+        EnsureUsesStock();
+        if (quantity <= 0)
+        {
+            throw new DomainRuleException($"Informe quantas unidades de \"{Name}\" foram produzidas.");
+        }
+
+        return new StockMovement(Id, quantity, StockMovementReason.Production, createdBy);
+    }
+
+    /// <summary>For a manual correction: a recount, a loss, a discard. See <see cref="CreateProductionMovement"/>.</summary>
+    /// <param name="quantityChange">Signed: what goes in (+) or out (-) of the stock.</param>
+    public StockMovement CreateAdjustmentMovement(int quantityChange, string? notes, Guid createdBy)
+    {
+        EnsureUsesStock();
+        if (quantityChange == 0)
+        {
+            throw new DomainRuleException("Informe quanto entra ou sai do estoque.");
+        }
+
+        if (StockQuantity + quantityChange < 0)
+        {
+            throw new DomainRuleException($"O estoque atual é {StockQuantity}: não dá para tirar {-quantityChange}.");
+        }
+
+        return new StockMovement(Id, quantityChange, StockMovementReason.Adjustment, createdBy, notes);
+    }
+
+    private void EnsureUsesStock()
+    {
+        if (IsMadeToOrder)
+        {
+            throw new DomainRuleException($"\"{Name}\" é sob encomenda e não usa estoque.");
+        }
+    }
+
+    private static void EnsureNameIsValid(string name)
+    {
+        if (name.Length == 0)
+        {
+            throw new DomainRuleException("Informe o nome do produto.");
+        }
+
+        if (name.Length > NameMaxLength)
+        {
+            throw new DomainRuleException($"Use no máximo {NameMaxLength} caracteres no nome.");
+        }
+
+        if (name.Any(char.IsControl))
+        {
+            throw new DomainRuleException("O nome tem caracteres inválidos.");
+        }
+    }
+
+    private static void EnsureDescriptionIsValid(string? description)
+    {
+        if (description?.Length > DescriptionMaxLength)
+        {
+            throw new DomainRuleException($"Use no máximo {DescriptionMaxLength} caracteres na descrição.");
+        }
+
+        if (description is not null && MultilineText.HasInvalidCharacters(description))
+        {
+            throw new DomainRuleException("A descrição tem caracteres inválidos.");
+        }
+    }
+
+    private static void EnsureUnitPriceIsValid(decimal unitPrice)
+    {
+        if (unitPrice <= 0)
+        {
+            throw new DomainRuleException("O preço precisa ser maior que zero.");
+        }
+
+        if (unitPrice > MaxUnitPrice)
+        {
+            throw new DomainRuleException(UnitPriceAboveMaxMessage);
+        }
+
+        if (!Money.IsInWholeCents(unitPrice))
+        {
+            throw new DomainRuleException("Use no máximo duas casas decimais no preço.");
+        }
     }
 }

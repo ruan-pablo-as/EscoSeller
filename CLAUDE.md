@@ -6,7 +6,7 @@ com data de recebimento por item, acompanham o saldo devedor e pagam via Pix.
 
 > Estado atual: **Fase 2 concluída** — front no Netlify (`https://escoseller.netlify.app`), API no Render
 > (`https://escoseller.onrender.com`) e banco no Supabase, com autenticação e "Minha conta" em produção e o cadastro
-> de novas contas fechado até a Fase 4 (D-72). Próxima: Fase 3, catálogo do admin.
+> de novas contas fechado até a Fase 4 (D-72). Em andamento: Fase 3, catálogo do admin.
 > Siga o roadmap (`docs/09-roadmap.md`) e só avance de fase quando o usuário pedir.
 >
 > Verificação: front `npm run check && npm run build` em `src/front-end`; back-end `dotnet build && dotnet test` em

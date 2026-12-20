@@ -4,7 +4,7 @@
 
 | Projeto | Responsabilidade | Referencia |
 |---|---|---|
-| `EscoSeller.Domain` | Entidades, value objects (`Money`), enums, regras puras (RN-*), exceções de domínio | — |
+| `EscoSeller.Domain` | Entidades, enums, regras puras (RN-*, `Money`), exceções de domínio | — |
 | `EscoSeller.Application` | Casos de uso (commands/queries), DTOs, validação (FluentValidation), **interfaces** de repositório e serviços externos | Domain |
 | `EscoSeller.Infra.Data` | `DbContext`, mapeamentos, migrations, repositórios, unidade de trabalho/transações | Application, Domain |
 | `EscoSeller.Infra.ExternalServices` | Supabase Storage, envio de e-mail (SMTP), futuros: WhatsApp API | Application |
@@ -23,10 +23,11 @@ src/back-end/tests/
                                         PostgreSQL 17 via Testcontainers + stub do Supabase + todas as migrations
 ```
 
-Os testes de `Database/` e de `Api/` (a API em memória conversa com o mesmo banco do Testcontainers) precisam do
+Os testes que usam o banco (`Database/`, `Api/` e o do 409 em `Errors/`) conversam com o mesmo Testcontainers e precisam do
 **Docker** rodando (localmente, o Docker Desktop; no CI, o runner do GitHub já tem). Sem ele, esses testes falham
 todos com "Docker is either not running".
-Cada teste roda numa transação desfeita ao final, então um teste nunca enxerga os dados de outro.
+Em `Database/`, quase todos rodam numa transação desfeita ao final. Os outros gravam de verdade no banco descartável, então
+cada um cria os próprios dados e confere só o que criou.
 
 Configuração comum em `src/back-end/Directory.Build.props` (.NET 10, nullable, avisos como erro, regras de estilo
 do `.editorconfig` aplicadas no build — ex.: namespace em arquivo, IDE0161) e versões de pacotes centralizadas em
@@ -90,7 +91,13 @@ Moq (histórico de telemetria).
 - REST, JSON, rotas em inglês e kebab-case, prefixo `/api`.
 - Erros em `application/problem+json` (ProblemDetails) com mensagens em pt-BR para exibição.
 - Valores monetários serializados como número decimal com 2 casas; datas `date` como `YYYY-MM-DD`.
-- Paginação: `?page=1&pageSize=20`.
+- Enums como texto em `snake_case`, iguais aos do banco (`draft`, `awaiting_customer_approval`).
+- **Editar um produto devolve a versão que estava na tela (D-82, doc 04):** a leitura traz `updatedAt`, e os dois PUTs
+  (dados e status) o mandam de volta em `expectedUpdatedAt`. Se o produto mudou depois disso, ou se o campo não veio, a
+  resposta é 409 com o aviso para recarregar. O front devolve o **texto** que recebeu, sem converter em data: o `Date` do
+  JavaScript corta os microssegundos, e a comparação falharia sempre. Cada resposta já traz o `updatedAt` para o próximo
+  salvamento. Pedidos, pagamentos e créditos seguem o mesmo contrato quando chegarem.
+- Paginação: `?page=1&pageSize=20` (no máximo 100), com a resposta `{ items, totalCount }`.
 - Operações que mexem em estoque/saldo rodam em **transação** e com atualização condicional de
   estoque (`UPDATE ... SET stock = stock - @q WHERE id = @id AND stock >= @q`) para evitar venda acima do estoque.
 
@@ -121,9 +128,13 @@ Moq (histórico de telemetria).
 ### Admin (`/api/admin/...`)
 | Método | Rota | Requisito |
 |---|---|---|
-| CRUD | `/api/admin/products` | ADM-01, 03, 05 |
+| GET/POST | `/api/admin/products` (a lista traz todos, por nome) | ADM-01 |
+| GET/PUT/DELETE | `/api/admin/products/{id}` (o DELETE responde se o produto foi excluído ou descontinuado) | ADM-01, ADM-05, RN-03 |
+| PUT | `/api/admin/products/{id}/status` | ADM-03, RN-01 |
 | POST/DELETE/PUT | `/api/admin/products/{id}/images` | ADM-02 |
-| GET/POST | `/api/admin/products/{id}/stock-movements` | ADM-04, RN-23 |
+| GET | `/api/admin/products/{id}/stock-movements?page=&pageSize=` | ADM-04, RN-23 |
+| POST | `/api/admin/products/{id}/stock-adjustments` (correção, com sinal) | ADM-04, RN-23 |
+| POST | `/api/admin/stock/production` (vários produtos, tudo ou nada) | ADM-04, RN-23 |
 | GET/POST/PUT | `/api/admin/customers` | ADM-06, ADM-21 |
 | GET | `/api/admin/customers/link-reviews` (contas novas aguardando validação do pré-cadastro) | ADM-22 |
 | POST | `/api/admin/customers/{id}/link-account` · `/{id}/dismiss-link-review` (ligar · "outra pessoa") | ADM-22 |
@@ -143,7 +154,7 @@ Moq (histórico de telemetria).
 | `ConnectionStrings__Default` | Postgres do Supabase pelo pooler de sessão, com o usuário da API (`escoseller_api.<projeto>`) e `SSL Mode=VerifyFull` (modelo no doc 08). Em produção a API não sobe sem `VerifyFull`; sem `Root Certificate`, usa o certificado raiz do Supabase que vai junto da API (`Certificates/`, válido até 26/04/2031) |
 | `Supabase__Url` | URL do projeto (`https://<projeto>.supabase.co`): dela saem o emissor do token e as chaves (JWKS). Obrigatória em produção |
 | `Auth__Audience` | Opcional; padrão `authenticated` |
-| `Supabase__ServiceRoleKey` | A partir da Fase 6 (Storage e exclusão de conta). **Nunca** vai para o front |
+| `Supabase__ServiceRoleKey` | A partir das imagens de produto, na Fase 3 (Storage); na Fase 6, também a exclusão de conta. **Nunca** vai para o front |
 | `Cors__AllowedOrigins__0`, `__1`... | Domínio(s) do front liberados no CORS (barra no final é removida automaticamente) |
 | `PORT` | Porta definida pelo Render (lida em `Program.cs`); local usa 5080 (`launchSettings.json`) |
 | `Smtp__Host`, `Smtp__Port`, `Smtp__User`, `Smtp__Password`, `Smtp__From` | E-mail |

@@ -248,6 +248,18 @@ troca a senha se ela vazar.
   senha" → e-mail → "Continuar" → o site mostra o seu e-mail → nova senha → o site pede o login → entrar com a senha
   nova.
 
+### Fase 3: status de rascunho dos produtos (feito pelo dono, **antes** do merge)
+A migration `DraftProductStatus` só acrescenta o `draft` à lista de status aceitos no banco. Nada muda para a versão que
+está no ar, então ela pode ser aplicada com calma antes do merge. Ao contrário, sem ela, a API nova responde erro 500 ao
+cadastrar um produto.
+
+1. Com a branch do PR aberta no computador (a migration ainda não está na `main`), siga os passos 1 e 2 de "Aplicar as
+   migrations no Supabase". O script pula sozinho as migrations já aplicadas.
+2. Confira, no SQL Editor: a consulta abaixo deve mostrar `draft` na lista.
+   ```sql
+   select pg_get_constraintdef(oid) from pg_constraint where conname = 'ck_products_status';
+   ```
+
 ## E-mail — sem domínio próprio (D-21)
 - Mesmo SMTP usado pelo Supabase Auth (confirmação/recuperação) e pela API (comprovantes, avisos RN-18, lote).
 - **Sem domínio próprio, o Resend não serve:** o plano gratuito só envia para o e-mail do próprio dono enquanto
