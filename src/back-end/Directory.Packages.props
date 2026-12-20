@@ -23,7 +23,8 @@
   <ItemGroup Label="Security">
     <!-- Indirect dependency of Microsoft.IdentityModel.Tokens, which still asks for 10.0.2, flagged by the NuGet audit for
          CVE-2026-128145. On net10.0 it only forwards to the runtime, so the real fix is the 10.0.16 runtime in the
-         Docker image; this pin clears the audit. Remove once IdentityModel requires 10.0.16 or later (P-18). -->
+         Docker image; this pin clears the audit. It stays pinned for good and Dependabot raises it with each .NET patch
+         (D-75). -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup Label="Tests">

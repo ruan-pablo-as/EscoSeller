@@ -19,6 +19,11 @@ updates:
     directory: /src/back-end
     schedule:
       interval: weekly
+    # One PR per .NET patch: the pinned indirect packages (Directory.Packages.props) must move with the rest (D-75).
+    groups:
+      dotnet:
+        patterns: ['Microsoft.AspNetCore.*', 'Microsoft.EntityFrameworkCore*', 'Microsoft.Extensions.*', 'Microsoft.Bcl.*', 'dotnet-ef']
+        update-types: ['minor', 'patch']
     ignore:
       - dependency-name: 'Microsoft.AspNetCore.*'
         update-types: ['version-update:semver-major']
@@ -26,13 +31,21 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: 'Microsoft.Extensions.*'
         update-types: ['version-update:semver-major']
+      - dependency-name: 'Microsoft.Bcl.*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'dotnet-ef'
+        update-types: ['version-update:semver-major']
       - dependency-name: 'Npgsql*'
         update-types: ['version-update:semver-major']
 
+  # The Dockerfile pins exact image versions (D-76): each .NET patch arrives here as one PR for both images.
   - package-ecosystem: docker
     directory: /src/back-end
     schedule:
       interval: weekly
+    groups:
+      dotnet-images:
+        patterns: ['dotnet/*']
     ignore:
       - dependency-name: 'dotnet/*'
         update-types: ['version-update:semver-major']
