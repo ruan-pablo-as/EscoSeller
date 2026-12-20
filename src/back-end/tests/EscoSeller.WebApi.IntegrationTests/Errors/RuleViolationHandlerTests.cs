@@ -10,8 +10,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace EscoSeller.WebApi.IntegrationTests.Errors;
 
 /// <summary>
-/// A broken business rule becomes a 400 with the message in pt-BR (docs/05). The endpoints validate the input first, so
-/// today no request reaches this path: the handler is called directly, with the API's own services.
+/// A broken business rule becomes a 400 with the message in pt-BR (docs/05). The handler is
+/// called directly, with the API's own services.
 /// </summary>
 public sealed class RuleViolationHandlerTests
 {

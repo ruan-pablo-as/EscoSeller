@@ -2,14 +2,16 @@ using System.Security.Claims;
 using EscoSeller.WebApi.Authorization;
 using EscoSeller.WebApi.IntegrationTests.Database;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace EscoSeller.WebApi.IntegrationTests.Api;
 
 /// <summary>
-/// Who passes the AdminOnly and CustomerOnly policies, read from the database (docs/05). The admin endpoints arrive
-/// in the next phases, so the policies are checked here directly.
+/// Who passes the AdminOnly and CustomerOnly policies, read from the database, and that no endpoint of an area forgets the
+/// policy of that area (docs/05).
 /// </summary>
 [Collection(nameof(DatabaseTestsGroup))]
 public sealed class AccessPolicyTests(DatabaseFixture database) : IAsyncDisposable
@@ -69,6 +71,34 @@ public sealed class AccessPolicyTests(DatabaseFixture database) : IAsyncDisposab
         var isAllowed = await IsAllowedAsync(login, AuthorizationPolicies.CustomerOnly);
 
         isAllowed.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("/api/admin/", AuthorizationPolicies.AdminOnly)]
+    [InlineData("/api/me/", AuthorizationPolicies.CustomerOnly)]
+    public void EveryEndpointOfAnArea_RequiresThePolicyOfTheArea(string areaPath, string policy)
+    {
+        var endpointsOfTheArea = _api.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .OfType<RouteEndpoint>()
+            .Where(endpoint => IsInside(areaPath, endpoint))
+            .ToList();
+
+        var endpointsWithoutThePolicy = endpointsOfTheArea
+            .Where(endpoint => !Requires(policy, endpoint))
+            .Select(endpoint => endpoint.DisplayName);
+
+        endpointsOfTheArea.ShouldNotBeEmpty();
+        endpointsWithoutThePolicy.ShouldBeEmpty();
+    }
+
+    private static bool IsInside(string areaPath, RouteEndpoint endpoint) =>
+        $"/{endpoint.RoutePattern.RawText?.TrimStart('/')}".StartsWith(areaPath, StringComparison.OrdinalIgnoreCase);
+
+    private static bool Requires(string policy, Endpoint endpoint)
+    {
+        var isPublic = endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null;
+        var requiredPolicies = endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Select(rule => rule.Policy);
+        return !isPublic && requiredPolicies.Contains(policy);
     }
 
     private async Task<bool> IsAllowedAsync(Guid authUserId, string policy)
