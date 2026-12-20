@@ -44,6 +44,9 @@ Teste rápido: **apague o comentário. O código ainda é claro?** Se não, o pr
 | Dono / administrador | `Owner` (perfil `admin`) |
 | Produto · Imagem do produto | `Product` · `ProductImage` |
 | Estoque · Movimentação de estoque | `StockQuantity` · `StockMovement` |
+| Rascunho (produto ainda não publicado) | `Draft` |
+| Esgotado | `IsSoldOut` |
+| Produção da semana · Correção de estoque | `Production` · `Adjustment` |
 | Sob encomenda | `MadeToOrder` |
 | Pedido · Item do pedido | `Order` · `OrderItem` |
 | Data de recebimento | `DeliveryDate` |

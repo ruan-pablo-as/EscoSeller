@@ -6,8 +6,8 @@ Sistema de vendas para um pequeno negócio de cookies: vitrine e pedidos para cl
 e painel do dono com produtos, estoque, pagamentos, créditos, calendário de produção e métricas.
 
 **Status:** Fase 2 (autenticação e conta) concluída — login, recuperação de senha e "Minha conta" em produção,
-sobre o modelo de dados da Fase 1. O cadastro fica fechado até a vitrine abrir (Fase 4). Próxima: catálogo de produtos
-do dono (Fase 3).
+sobre o modelo de dados da Fase 1. O cadastro fica fechado até a vitrine abrir (Fase 4). Em andamento: catálogo de
+produtos do dono (Fase 3).
 
 ## Stack
 React + Vite + TypeScript, React Aria Components, Tailwind, Storybook (Netlify) · ASP.NET Core .NET 10 (Render) ·

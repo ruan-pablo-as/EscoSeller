@@ -10,7 +10,8 @@
 - Dinheiro em `numeric(10,2)`; quantidades em `integer`.
 - Enums como `text` + `check` (mais fácil de evoluir com EF Core do que enum nativo do Postgres).
 - Toda tabela tem `created_at`, exceto `order_items` (vale o do pedido) e `store_settings` (só `updated_at`); tabelas
-  editáveis têm `updated_at` (mantido pela aplicação, via interceptor do EF Core).
+  editáveis têm `updated_at`, preenchido pela própria entidade a cada edição. Movimentação de estoque não é edição: não
+  muda o `updated_at` do produto.
 - `created_by` guarda o id do login de quem lançou o registro (o dono ou o próprio cliente). É obrigatório e não tem
   FK: o histórico continua válido mesmo depois que um login é excluído (RN-19).
 - **Padrão "saldo + extrato"** (D-39): valores lidos com frequência ficam gravados (`customers.balance`,
@@ -58,7 +59,7 @@ erDiagram
         numeric unit_price
         int stock_quantity
         bool made_to_order "RN-21"
-        text status "active | inactive | discontinued"
+        text status "draft | active | inactive | discontinued"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -193,8 +194,13 @@ stock_quantity = Σ stock_movements.quantity_change
 ```
 
 - Atualizações sempre relativas e atômicas: `set balance = balance + @delta`, `set stock_quantity = stock_quantity - @q where stock_quantity >= @q`.
-- Concorrência otimista (`xmin` do Postgres como token no EF Core) em `orders`, `products`, `payments` e `credits`:
-  duas edições simultâneas do mesmo registro → a segunda recebe aviso em vez de sobrescrever.
+- **Uma edição nunca desfaz outra em silêncio** (D-82), em `orders`, `products`, `payments` e `credits`: quem salva por
+  último recebe um aviso em vez de sobrescrever. São duas proteções:
+  - **página aberta antes da outra edição** (ex.: celular e computador): a tela devolve o `updated_at` que recebeu, e a API
+    recusa se o registro já tem outro;
+  - **duas requisições ao mesmo tempo:** concorrência otimista, com o `xmin` do Postgres como token no EF Core.
+
+  Remover um produto fica de fora de propósito: é uma ação confirmada na tela, e produto com histórico nunca é apagado.
 
 ## Situação de pagamento por pedido
 
@@ -287,6 +293,8 @@ Futuro: mover os comprovantes para um armazenamento pessoal do dono.
   - `ApiDatabaseRole` (Fase 2): o usuário da API, seus privilégios e as políticas de RLS dele (seção acima).
   - `PhoneWithoutDialingPrefix` (Fase 2): o trigger de cadastro passa a tirar os zeros de discagem e a exigir o `55`
     em telefones com DDI, a mesma regra da API. O `Down` volta à regra anterior.
+  - `DraftProductStatus` (Fase 3): `products.status` passa a aceitar `draft` (D-78). O `Down` descontinua os rascunhos,
+    para nenhum aparecer para os clientes.
 - **Voltar atrás (`Down`)** da `SupabaseIntegration` remove triggers, funções, o schema `private`, as FKs para
   `auth.users` e o índice de e-mail, mas **mantém** o RLS, os privilégios revogados e a linha de `store_settings`:
   voltar uma migration nunca pode abrir a Data API nem apagar a configuração da loja. O `Down` da `InitialSchema`

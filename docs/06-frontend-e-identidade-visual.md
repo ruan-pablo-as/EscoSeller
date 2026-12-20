@@ -292,7 +292,7 @@ Navegação lateral (desktop) / inferior (mobile): **Painel** · **Calendário**
 - **Saldo (RN-10):** a API devolve `balance` com sinal. Negativo → "Saldo devedor: R$ 27,50" em `danger`
   (sem sinal de menos); zero → "Tudo em dia"; positivo → "Crédito disponível: R$ 5,00" em `success`.
 - **Status do produto (RN-01):** `inactive` aparece esmaecido com o selo "Sem previsão de retorno" e sem
-  seletor de quantidade; esgotado mostra "Esgotado"; `discontinued` não é renderizado.
+  seletor de quantidade; esgotado mostra "Esgotado"; `draft` e `discontinued` só existem no painel do dono.
 - **Aviso de contato (CLI-17, RN-18):** ao escolher dia restrito (padrão: seg, sáb, dom) ou produto sob
   encomenda, mostrar um aviso em `warning` junto à linha do carrinho — ex.: "Para receber nesse dia,
   fale comigo no WhatsApp para garantir." — com botão do WhatsApp. Não bloquear o pedido. Produtos sob

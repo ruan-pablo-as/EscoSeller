@@ -8,10 +8,10 @@ Prioridade: **M** = obrigatório no MVP · **D** = desejável · **F** = futuro/
 ### Produtos e estoque
 | ID | Requisito | Prio |
 |---|---|---|
-| ADM-01 | Cadastrar, editar e listar produtos (nome, descrição, preço unitário, estoque, "sob encomenda"); código `EC001` gerado automaticamente | M |
+| ADM-01 | Cadastrar, editar e listar produtos (nome, descrição, preço unitário, "sob encomenda"); código `EC001` gerado automaticamente; o produto nasce como rascunho, escondido dos clientes (RN-01) | M |
 | ADM-02 | Enviar várias imagens por produto, definir a capa e a ordem | M |
-| ADM-03 | Alterar o status do produto (`active`, `inactive`, `discontinued`) — ver RN-01 | M |
-| ADM-04 | Ajustar o estoque manualmente (entrada da produção semanal, correções) e ver o histórico de movimentações de cada produto (RN-23) | M |
+| ADM-03 | Alterar o status do produto (`draft`, `active`, `inactive`, `discontinued`) — ver RN-01 | M |
+| ADM-04 | Lançar a produção da semana de todos os produtos numa tela só, corrigir o estoque de um produto e ver o histórico de movimentações dele (RN-23) | M |
 | ADM-05 | Remover produto: exclusão física só se nunca foi vendido; caso contrário, `discontinued` | M |
 
 ### Clientes e contato
@@ -62,8 +62,8 @@ Prioridade: **M** = obrigatório no MVP · **D** = desejável · **F** = futuro/
 | CLI-04 | Contato do vendedor: telefone + botão "Enviar mensagem" (abre WhatsApp) | M |
 | CLI-05 | Saldo atual (devedor, em dia ou crédito — RN-10) + botão "Ver pendências (PDF)" | M |
 | CLI-06 | Enviar comprovante do Pix (imagem/PDF + valor + observação); o dono recebe por e-mail com os dados do cliente | M |
-| CLI-07 | Vitrine de produtos: foto, nome, descrição parcial (expansível), preço unitário, disponibilidade, seletor de quantidade limitado ao estoque | M |
-| CLI-08 | Exibir "Esgotado" (estoque 0) e "Sem previsão de retorno" (`inactive`), sem permitir adicionar; `discontinued` não aparece | M |
+| CLI-07 | Vitrine de produtos: foto, nome, descrição parcial (expansível), preço unitário, disponibilidade, seletor de quantidade limitado ao estoque (sob encomenda não tem esse limite, RN-21) | M |
+| CLI-08 | Exibir "Esgotado" (RN-02) e "Sem previsão de retorno" (`inactive`), sem permitir adicionar; `draft` e `discontinued` não aparecem | M |
 
 ### Carrinho e pedidos
 | ID | Requisito | Prio |
