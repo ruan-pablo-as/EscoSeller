@@ -111,8 +111,14 @@ Copiar a aparência de qualquer site é trivial, com ou sem código aberto. As d
      set full_name = 'Cliente removido', email = null, phone = null, anonymized_at = now(), updated_at = now()
    where auth_user_id = (select id from auth.users where email = '<e-mail do cliente>');
   ```
-  (3) Só depois apague o login em *Authentication → Users*. O e-mail do cliente fica só no SQL Editor, nunca em
-  arquivo do repositório.
+  As observações das correções de estoque não são ligadas a ninguém (RN-23). A tela pede para não escrever nomes,
+  mas confira: se o nome da pessoa aparecer, troque por "cliente removido".
+  ```sql
+  select id, notes from stock_movements where notes ilike '%<nome do cliente>%';
+  update stock_movements set notes = replace(notes, '<nome como aparece>', 'cliente removido') where id = '<id encontrado>';
+  ```
+  (3) Só depois apague o login em *Authentication → Users*. O e-mail e o nome do cliente ficam só no SQL Editor,
+  nunca em arquivo do repositório.
 - **Exclusão de conta (RN-19, Fase 6, D-68):** bloqueada enquanto o cliente estiver devendo (saldo negativo). Com saldo zero ou
   positivo, dados pessoais são apagados/anonimizados e o histórico financeiro fica anônimo. A anonimização (inclusive
   observações livres e arquivos de comprovante) vem **antes** da exclusão do login.
