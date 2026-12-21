@@ -20,6 +20,10 @@
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
   </ItemGroup>
+  <ItemGroup Label="Images">
+    <PackageVersion Include="SkiaSharp" Version="4.159.0" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
+  </ItemGroup>
   <ItemGroup Label="Security">
     <!-- Indirect dependency of Microsoft.IdentityModel.Tokens, which still asks for 10.0.2, flagged by the NuGet audit for
          CVE-2026-128145. On net10.0 it only forwards to the runtime, so the real fix is the 10.0.16 runtime in the

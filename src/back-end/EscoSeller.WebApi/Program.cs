@@ -10,7 +10,10 @@ if (!string.IsNullOrWhiteSpace(renderPort))
     builder.WebHost.UseUrls($"http://0.0.0.0:{renderPort}");
 }
 
+builder.WebHost.LimitRequestBodies();
+
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<BadRequestBodyHandler>();
 builder.Services.AddExceptionHandler<RuleViolationHandler>();
 builder.Services.AddExceptionHandler<ConcurrentChangeHandler>();
 builder.Services.AddJsonConventions();
@@ -20,6 +23,7 @@ builder.Services.AddProxyForwardedHeaders();
 builder.Services.AddDatabase(builder.Configuration, builder.Environment);
 builder.Services.AddSupabaseAuthentication(builder.Configuration, builder.Environment);
 builder.Services.AddAccessPolicies();
+builder.Services.AddProductImages(builder.Configuration, builder.Environment);
 builder.Services.AddUseCases();
 
 var app = builder.Build();

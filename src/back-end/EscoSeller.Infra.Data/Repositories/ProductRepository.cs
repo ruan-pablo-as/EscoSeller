@@ -11,15 +11,16 @@ internal sealed class ProductRepository(EscoSellerDbContext database) : IProduct
     public async Task<IReadOnlyList<Product>> ListAsync(CancellationToken cancellationToken) =>
         await database.Products
             .AsNoTracking()
+            .Include(product => product.Images.Where(image => image.SortOrder == 0))
             .OrderBy(product => product.Name)
             .ThenBy(product => product.Id)
             .ToListAsync(cancellationToken);
 
     public Task<Product?> FindAsync(Guid productId, CancellationToken cancellationToken) =>
-        database.Products.SingleOrDefaultAsync(product => product.Id == productId, cancellationToken);
+        WithImagesInOrder(database.Products).SingleOrDefaultAsync(product => product.Id == productId, cancellationToken);
 
     public Task<Product?> ReadAsync(Guid productId, CancellationToken cancellationToken) =>
-        database.Products.AsNoTracking().SingleOrDefaultAsync(product => product.Id == productId, cancellationToken);
+        WithImagesInOrder(database.Products.AsNoTracking()).SingleOrDefaultAsync(product => product.Id == productId, cancellationToken);
 
     public async Task<IReadOnlyList<Product>> FindManyAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken) =>
         await database.Products
@@ -47,7 +48,7 @@ internal sealed class ProductRepository(EscoSellerDbContext database) : IProduct
         }
         catch (DbUpdateException error) when (IsStillInUse(error))
         {
-            database.Entry(product).State = EntityState.Unchanged;
+            KeepEverythingMarkedForDeletion();
             return false;
         }
     }
@@ -91,6 +92,29 @@ internal sealed class ProductRepository(EscoSellerDbContext database) : IProduct
         return true;
     }
 
+    public async Task<bool> TrySaveImagesAsync(Product product, CancellationToken cancellationToken)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        if (!await TryRenewVersionAsync(product, cancellationToken))
+        {
+            return false;
+        }
+
+        var newPositions = product.Images.Select(image => (image.Id, image.SortOrder)).ToList();
+        await MoveEveryImageToANegativePositionAsync(product, cancellationToken);
+        LeavePositionsOutOfSaveChanges(product);
+        await database.SaveChangesAsync(cancellationToken);
+        if (!await TryMoveEachImageToItsPositionAsync(newPositions, cancellationToken))
+        {
+            return false;
+        }
+
+        // Once the database has it, a page closed at this moment must not make the photo look unsaved: the use case
+        // would delete its file.
+        await transaction.CommitAsync(CancellationToken.None);
+        return true;
+    }
+
     public async Task<Page<StockMovement>> ListStockMovementsAsync(Guid productId, PageRequest page, CancellationToken cancellationToken)
     {
         var movementsOfProduct = database.StockMovements
@@ -108,7 +132,58 @@ internal sealed class ProductRepository(EscoSellerDbContext database) : IProduct
         return new Page<StockMovement>(items, totalCount);
     }
 
+    private async Task<bool> TryRenewVersionAsync(Product product, CancellationToken cancellationToken) =>
+        await database.Products
+            .Where(current => current.Id == product.Id && current.Version == product.Version)
+            .ExecuteUpdateAsync(update => update.SetProperty(current => current.UpdatedAt, current => current.UpdatedAt), cancellationToken) == 1;
+
+    private async Task MoveEveryImageToANegativePositionAsync(Product product, CancellationToken cancellationToken) =>
+        await database.ProductImages
+            .Where(image => image.ProductId == product.Id)
+            .ExecuteUpdateAsync(update => update.SetProperty(image => image.SortOrder, image => -1 - image.SortOrder), cancellationToken);
+
+    private void LeavePositionsOutOfSaveChanges(Product product)
+    {
+        foreach (var image in product.Images)
+        {
+            var entry = database.Entry(image);
+            if (entry.State == EntityState.Modified)
+            {
+                entry.Property(current => current.SortOrder).IsModified = false;
+            }
+        }
+    }
+
+    private async Task<bool> TryMoveEachImageToItsPositionAsync(
+        IReadOnlyList<(Guid ImageId, int SortOrder)> newPositions,
+        CancellationToken cancellationToken)
+    {
+        foreach (var (imageId, sortOrder) in newPositions)
+        {
+            var movedImages = await database.ProductImages
+                .Where(image => image.Id == imageId)
+                .ExecuteUpdateAsync(update => update.SetProperty(image => image.SortOrder, sortOrder), cancellationToken);
+            if (movedImages != 1)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static IQueryable<Product> WithImagesInOrder(IQueryable<Product> products) =>
+        products.Include(product => product.Images.OrderBy(image => image.SortOrder));
+
     // PostgreSQL 17 reports "on delete restrict" as a foreign key violation; from version 18 on, as a restrict violation.
+    private void KeepEverythingMarkedForDeletion()
+    {
+        foreach (var entry in database.ChangeTracker.Entries().Where(entry => entry.State == EntityState.Deleted))
+        {
+            entry.State = EntityState.Unchanged;
+        }
+    }
+
     private static bool IsStillInUse(DbUpdateException error) =>
         error.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.RestrictViolation };
 

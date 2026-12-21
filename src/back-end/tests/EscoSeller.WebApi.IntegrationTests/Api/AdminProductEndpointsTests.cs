@@ -42,6 +42,9 @@ public sealed class AdminProductEndpointsTests(DatabaseFixture database) : IAsyn
         { "GET", $"{ProductsUrl}/{Guid.Empty}/stock-movements" },
         { "POST", $"{ProductsUrl}/{Guid.Empty}/stock-adjustments" },
         { "POST", ProductionUrl },
+        { "POST", $"{ProductsUrl}/{Guid.Empty}/images" },
+        { "PUT", $"{ProductsUrl}/{Guid.Empty}/images" },
+        { "DELETE", $"{ProductsUrl}/{Guid.Empty}/images/{Guid.Empty}" },
     };
 
     public static TheoryData<string, string, object?> EveryOperationOnAProduct => new()
@@ -52,6 +55,9 @@ public sealed class AdminProductEndpointsTests(DatabaseFixture database) : IAsyn
         { "PUT", "/status", new { status = "active" } },
         { "GET", "/stock-movements", null },
         { "POST", "/stock-adjustments", new AdjustStockRequest(CountedQuantity: 3, ExpectedStockQuantity: 0, Notes: null) },
+        { "POST", "/images", null },
+        { "PUT", "/images", new ReorderProductImagesRequest([]) },
+        { "DELETE", $"/images/{Guid.NewGuid()}", null },
     };
 
     public async ValueTask InitializeAsync()
@@ -107,7 +113,7 @@ public sealed class AdminProductEndpointsTests(DatabaseFixture database) : IAsyn
         product.Code.ShouldMatch(@"^EC\d{3,}$");
         product.Status.ShouldBe(ProductStatus.Draft);
         product.CanBeDeleted.ShouldBeTrue();
-        savedProduct.ShouldBe(product);
+        savedProduct.ShouldBeEquivalentTo(product);
     }
 
     [Fact]
@@ -141,7 +147,7 @@ public sealed class AdminProductEndpointsTests(DatabaseFixture database) : IAsyn
         var saved = await GetProductAsync(product.Id);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        saved.ShouldBe(product with
+        saved.ShouldBeEquivalentTo(product with
         {
             Name = "Cookie Tradicional",
             Description = null,
@@ -219,7 +225,7 @@ public sealed class AdminProductEndpointsTests(DatabaseFixture database) : IAsyn
     [Fact]
     public async Task ChangeStatus_ToActive_PublishesTheProductAsSoldOut_RN02()
     {
-        var product = await CreateProductAsync(RedVelvet);
+        var product = await CreateProductWithAPhotoAsync(RedVelvet);
 
         using var response = await ChangeStatusAsync(product, "active");
         var published = await ReadAsync<ProductDetails>(response);
@@ -231,7 +237,7 @@ public sealed class AdminProductEndpointsTests(DatabaseFixture database) : IAsyn
     [Fact]
     public async Task ChangeStatus_ToActive_WithStock_IsNotSoldOut_RN02()
     {
-        var product = await CreateProductAsync(RedVelvet);
+        var product = await CreateProductWithAPhotoAsync(RedVelvet);
         using var production = await RegisterProductionAsync(new ProducedItem(product.Id, 24));
 
         using var response = await ChangeStatusAsync(product, "active");
@@ -241,9 +247,21 @@ public sealed class AdminProductEndpointsTests(DatabaseFixture database) : IAsyn
     }
 
     [Fact]
-    public async Task ChangeStatus_FromPublishedToDraft_ExplainsTheRule_RN01()
+    public async Task ChangeStatus_ToActiveWithoutPhotos_ExplainsTheRule_RN01()
     {
         var product = await CreateProductAsync(RedVelvet);
+
+        using var response = await ChangeStatusAsync(product, "active");
+        var problem = await ReadAsync<ProblemDetails>(response);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        problem.Detail.ShouldBe("Envie ao menos uma foto antes de mostrar o produto na vitrine.");
+    }
+
+    [Fact]
+    public async Task ChangeStatus_FromPublishedToDraft_ExplainsTheRule_RN01()
+    {
+        var product = await CreateProductWithAPhotoAsync(RedVelvet);
         using var publication = await ChangeStatusAsync(product, "active");
         var published = await ReadAsync<ProductDetails>(publication);
 
@@ -481,6 +499,19 @@ public sealed class AdminProductEndpointsTests(DatabaseFixture database) : IAsyn
     }
 
     [Fact]
+    public async Task RemoveProduct_AlreadyOrdered_KeepsItsPhotos_RN03()
+    {
+        var product = await CreateProductWithAPhotoAsync(RedVelvet);
+        await InsertOrderOfAsync(product.Id);
+
+        await RemoveAsync(product.Id);
+        var afterwards = await GetProductAsync(product.Id);
+
+        afterwards.Images.ShouldBe(product.Images);
+        _api.ImageStorage.Files.Count.ShouldBe(1);
+    }
+
+    [Fact]
     public async Task RemoveProduct_GivenAsLoyaltyCredit_DiscontinuesIt_RN03()
     {
         var product = await CreateProductAsync(RedVelvet);
@@ -521,6 +552,14 @@ public sealed class AdminProductEndpointsTests(DatabaseFixture database) : IAsyn
     private async Task<ProductDetails> CreateProductAsync(SaveProductRequest request)
     {
         using var response = await Owner.PostAsJsonAsync(ProductsUrl, request, Cancellation);
+        return await ReadAsync<ProductDetails>(response);
+    }
+
+    private async Task<ProductDetails> CreateProductWithAPhotoAsync(SaveProductRequest request)
+    {
+        var product = await CreateProductAsync(request);
+        using var photo = new ByteArrayContent(TestPhotos.Png());
+        using var response = await Owner.PostAsync($"{ProductsUrl}/{product.Id}/images", photo, Cancellation);
         return await ReadAsync<ProductDetails>(response);
     }
 

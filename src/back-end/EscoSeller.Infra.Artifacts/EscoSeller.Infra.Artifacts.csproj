@@ -1,6 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="SkiaSharp" />
+    <!-- The Linux build of Skia without fontconfig: the API image of Render does not have it, and photos need no fonts. -->
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\EscoSeller.Application\EscoSeller.Application.csproj" />
   </ItemGroup>
 </Project>

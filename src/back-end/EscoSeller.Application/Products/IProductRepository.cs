@@ -39,6 +39,8 @@ public interface IProductRepository
     /// <returns>False when the stock changed in the meantime. Then nothing is saved.</returns>
     Task<bool> ApplyRecountAsync(StockMovement recount, int expectedStockQuantity, CancellationToken cancellationToken);
 
+    Task<bool> TrySaveImagesAsync(Product product, CancellationToken cancellationToken);
+
     /// <summary>The stock movements of a product, newest first.</summary>
     Task<Page<StockMovement>> ListStockMovementsAsync(Guid productId, PageRequest page, CancellationToken cancellationToken);
 }

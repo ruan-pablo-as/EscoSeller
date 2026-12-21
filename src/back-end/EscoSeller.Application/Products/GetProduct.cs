@@ -1,6 +1,6 @@
 namespace EscoSeller.Application.Products;
 
-public sealed class GetProduct(IProductRepository products)
+public sealed class GetProduct(IProductRepository products, IProductImageStorage storage)
 {
     /// <returns>Null when the product does not exist.</returns>
     public async Task<ProductDetails?> ExecuteAsync(Guid productId, CancellationToken cancellationToken)
@@ -12,6 +12,6 @@ public sealed class GetProduct(IProductRepository products)
         }
 
         var hasHistory = await products.HasHistoryAsync(productId, cancellationToken);
-        return ProductDetails.From(product, canBeDeleted: !hasHistory);
+        return ProductDetails.From(product, canBeDeleted: !hasHistory, storage);
     }
 }

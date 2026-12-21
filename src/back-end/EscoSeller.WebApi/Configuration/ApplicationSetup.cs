@@ -28,6 +28,7 @@ public static class ApplicationSetup
         services.AddScoped<IValidator<ChangeProductStatusRequest>, ChangeProductStatusValidator>();
         services.AddScoped<IValidator<RegisterProductionRequest>, RegisterProductionValidator>();
         services.AddScoped<IValidator<AdjustStockRequest>, AdjustStockValidator>();
+        services.AddScoped<IValidator<ReorderProductImagesRequest>, ReorderProductImagesValidator>();
         services.AddScoped<ListProducts>();
         services.AddScoped<GetProduct>();
         services.AddScoped<CreateProduct>();
@@ -37,5 +38,8 @@ public static class ApplicationSetup
         services.AddScoped<RegisterProduction>();
         services.AddScoped<AdjustStock>();
         services.AddScoped<ListStockMovements>();
+        services.AddScoped<AddProductImage>();
+        services.AddScoped<RemoveProductImage>();
+        services.AddScoped<ReorderProductImages>();
     }
 }
