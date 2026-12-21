@@ -1,6 +1,8 @@
 import { authClient } from './authClient'
 import { env } from './env'
 
+const NO_CONTENT = 204
+
 /** A ProblemDetails answer of the API (docs/05), with messages in pt-BR. */
 export interface ApiProblem {
   title?: string
@@ -32,6 +34,7 @@ export interface ApiRequest {
 
 /**
  * Calls our API with the access token of the current login. Throws ApiError when the answer is not a success.
+ * An answer without content (204), such as the one of a stock recount, gives undefined: call it as callApi<void>.
  *
  * The token is read at the moment of the call because getSession() renews it when it is about to expire: a tab
  * left in the background does not renew it by itself, and an old token would get a 401.
@@ -54,6 +57,10 @@ export async function callApi<T>(path: string, { method = 'GET', body }: ApiRequ
 
   if (!response.ok) {
     throw new ApiError(response.status, await readProblem(response))
+  }
+
+  if (response.status === NO_CONTENT) {
+    return undefined as T
   }
 
   return (await response.json()) as T

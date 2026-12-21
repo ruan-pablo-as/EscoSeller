@@ -9,6 +9,7 @@ import {
   type TextFieldProps as AriaTextFieldProps,
 } from 'react-aria-components'
 import { cx } from '../../lib/cx'
+import { fieldDescription, fieldError, fieldInput, fieldLabel } from './fieldStyle'
 
 export interface TextFieldProps extends Omit<AriaTextFieldProps, 'children'> {
   label: string
@@ -17,14 +18,6 @@ export interface TextFieldProps extends Omit<AriaTextFieldProps, 'children'> {
   placeholder?: string
   inputRef?: Ref<HTMLInputElement>
 }
-
-const inputBox = 'min-h-12 rounded-control border-2 border-border bg-surface px-4 text-base text-text outline-none'
-const inputStates = cx(
-  'placeholder:text-text-muted',
-  'data-[focused]:ring-4 data-[focused]:ring-focus-ring',
-  'data-[invalid]:border-danger',
-  'data-[disabled]:opacity-50',
-)
 
 export function TextField({
   label,
@@ -40,14 +33,14 @@ export function TextField({
       {...props}
       className={composeRenderProps(className, (customClassName) => cx('flex flex-col gap-1', customClassName))}
     >
-      <Label className="text-sm font-extrabold text-text">{label}</Label>
-      <Input ref={inputRef} placeholder={placeholder} className={cx(inputBox, inputStates)} />
+      <Label className={fieldLabel}>{label}</Label>
+      <Input ref={inputRef} placeholder={placeholder} className={fieldInput} />
       {description && (
-        <Text slot="description" className="text-sm text-text-muted">
+        <Text slot="description" className={fieldDescription}>
           {description}
         </Text>
       )}
-      <FieldError className="text-sm font-bold text-danger">{errorMessage}</FieldError>
+      <FieldError className={fieldError}>{errorMessage}</FieldError>
     </AriaTextField>
   )
 }

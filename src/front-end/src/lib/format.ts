@@ -21,3 +21,32 @@ export function formatPhone(storedPhone: string): string {
   const [, areaCode, firstPart, lastPart] = match
   return `(${areaCode}) ${firstPart}-${lastPart}`
 }
+
+const dateTimeFormatter = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Sao_Paulo',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+/** A moment from the API ("2026-12-20T15:30:00Z") shown in Brasília time: "20/12/2026, 12:30". */
+export function formatDateTime(isoDateTime: string): string {
+  return dateTimeFormatter.format(new Date(isoDateTime))
+}
+
+const quantityFormatter = new Intl.NumberFormat('pt-BR')
+
+/** "1 unidade", "1.200 unidades". */
+export function formatUnits(quantity: number): string {
+  const unit = Math.abs(quantity) === 1 ? 'unidade' : 'unidades'
+  return `${quantityFormatter.format(quantity)} ${unit}`
+}
+
+const signedQuantityFormatter = new Intl.NumberFormat('pt-BR', { signDisplay: 'exceptZero' })
+
+/** A change in a quantity, always with its sign: "+24", "-2". */
+export function formatSignedQuantity(change: number): string {
+  return signedQuantityFormatter.format(change)
+}

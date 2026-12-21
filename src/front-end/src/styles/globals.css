@@ -37,6 +37,7 @@
   --color-info: var(--info);
   --color-focus-ring: var(--focus-ring);
   --color-decor: var(--decor);
+  --color-overlay: var(--overlay);
 
   --font-display: 'Alfa Slab One', serif;
   --font-sans: 'Nunito Variable', system-ui, sans-serif;

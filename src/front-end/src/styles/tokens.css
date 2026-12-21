@@ -45,6 +45,8 @@
   --on-warning: var(--brand-espresso);
   --info: var(--brand-rust);
   --focus-ring: var(--brand-rust);
+  /* Behind a dialog: dims the page so the dialog stands out */
+  --overlay: color-mix(in srgb, var(--brand-espresso) 55%, transparent);
   --decor: var(--brand-blush);
 }
 
@@ -69,5 +71,6 @@
   --on-warning: var(--brand-espresso);
   --info: var(--brand-biscuit);
   --focus-ring: var(--brand-gold);
+  --overlay: color-mix(in srgb, var(--brand-espresso) 80%, transparent);
   --decor: var(--brand-blush);
 }

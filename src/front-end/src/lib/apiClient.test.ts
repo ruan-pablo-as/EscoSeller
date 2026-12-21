@@ -54,6 +54,14 @@ describe('callApi', () => {
     expect(init.body).toBe('{"fullName":"Ana"}')
   })
 
+  it('gives undefined for an answer without content (204), with no body to read', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })))
+
+    const result = await callApi<void>('/api/admin/stock/production', { method: 'POST', body: { items: [] } })
+
+    expect(result).toBeUndefined()
+  })
+
   it('turns a problem answer into an ApiError with the field messages', async () => {
     answerWith(400, { title: 'Confira os dados informados.', errors: { phone: ['Informe um telefone com DDD.'] } })
 
