@@ -24,6 +24,9 @@ updates:
       dotnet:
         patterns: ['Microsoft.AspNetCore.*', 'Microsoft.EntityFrameworkCore*', 'Microsoft.Extensions.*', 'Microsoft.Bcl.*', 'dotnet-ef']
         update-types: ['minor', 'patch']
+      # The managed library and its native build must have the same version.
+      skiasharp:
+        patterns: ['SkiaSharp*']
     ignore:
       - dependency-name: 'Microsoft.AspNetCore.*'
         update-types: ['version-update:semver-major']
