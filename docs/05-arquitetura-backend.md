@@ -56,7 +56,7 @@ um pacote novo, confira a licença da **versão** usada (algumas mudaram de lice
 | Validação | FluentValidation | Apache 2.0 |
 | PDF | PDFsharp + MigraDoc (6.x) | MIT |
 | QR Code | QRCoder | MIT |
-| Imagens | SkiaSharp | MIT |
+| Imagens | SkiaSharp (com `SkiaSharp.NativeAssets.Linux.NoDependencies`, que roda no Docker sem fontconfig) | MIT |
 | E-mail | MailKit | MIT |
 | Testes | xUnit v3, Shouldly, NSubstitute (ou fakes escritos à mão), Testcontainers, `Microsoft.AspNetCore.Mvc.Testing` | Apache 2.0 / BSD / MIT |
 
@@ -134,7 +134,9 @@ Moq (histórico de telemetria).
 | GET/POST | `/api/admin/products` (a lista traz todos, por nome) | ADM-01 |
 | GET/PUT/DELETE | `/api/admin/products/{id}` (o DELETE responde se o produto foi excluído ou descontinuado) | ADM-01, ADM-05, RN-03 |
 | PUT | `/api/admin/products/{id}/status` | ADM-03, RN-01 |
-| POST/DELETE/PUT | `/api/admin/products/{id}/images` | ADM-02 |
+| POST | `/api/admin/products/{id}/images` (o corpo é o próprio arquivo da foto, não JSON; responde o produto) | ADM-02, RN-24 |
+| PUT | `/api/admin/products/{id}/images` (`{ imageIds }`: todas as fotos, a capa primeiro; se não forem as fotos atuais, 409) | ADM-02 |
+| DELETE | `/api/admin/products/{id}/images/{imageId}` (foto que já não existe responde o produto como está) | ADM-02, RN-24 |
 | GET | `/api/admin/products/{id}/stock-movements?page=&pageSize=` | ADM-04, RN-23 |
 | POST | `/api/admin/products/{id}/stock-adjustments` (correção: `{ countedQuantity, expectedStockQuantity, notes }`, a API grava a diferença, D-83) | ADM-04, RN-23 |
 | POST | `/api/admin/stock/production` (vários produtos, tudo ou nada) | ADM-04, RN-23 |
@@ -157,7 +159,7 @@ Moq (histórico de telemetria).
 | `ConnectionStrings__Default` | Postgres do Supabase pelo pooler de sessão, com o usuário da API (`escoseller_api.<projeto>`) e `SSL Mode=VerifyFull` (modelo no doc 08). Em produção a API não sobe sem `VerifyFull`; sem `Root Certificate`, usa o certificado raiz do Supabase que vai junto da API (`Certificates/`, válido até 26/04/2031) |
 | `Supabase__Url` | URL do projeto (`https://<projeto>.supabase.co`): dela saem o emissor do token e as chaves (JWKS). Obrigatória em produção |
 | `Auth__Audience` | Opcional; padrão `authenticated` |
-| `Supabase__ServiceRoleKey` | A partir das imagens de produto, na Fase 3 (Storage); na Fase 6, também a exclusão de conta. **Nunca** vai para o front |
+| `Supabase__SecretKey` | *Secret key* própria da API (`sb_secret_…`, D-87): grava e apaga as fotos no Storage; na Fase 6, também a exclusão de conta. Obrigatória em produção. **Nunca** vai para o front |
 | `Cors__AllowedOrigins__0`, `__1`... | Domínio(s) do front liberados no CORS (barra no final é removida automaticamente) |
 | `PORT` | Porta definida pelo Render (lida em `Program.cs`); local usa 5080 (`launchSettings.json`) |
 | `Smtp__Host`, `Smtp__Port`, `Smtp__User`, `Smtp__Password`, `Smtp__From` | E-mail |

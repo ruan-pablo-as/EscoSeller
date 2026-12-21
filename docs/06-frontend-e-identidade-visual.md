@@ -131,7 +131,7 @@ src/front-end/src/
 │   ├── cart/      CartDrawer, CartLine, useCart
 │   ├── orders/    OrderCard, OrderList, ApprovalBanner
 │   ├── finance/   PixCard, BalanceCard, ReceiptUploadDialog
-│   ├── admin-products/  lista, cadastro, página do produto (status, estoque, dados, exclusão) e produção da semana
+│   ├── admin-products/  lista, cadastro, página do produto (status, fotos, estoque, dados, exclusão) e produção da semana
 │   └── admin-*/   pedidos, financeiro, calendário, métricas, clientes
 ├── pages/         só montam peças, sem lógica própria
 ├── lib/           brand, env, cx (classes), format (dinheiro, data, telefone), phone, apiClient, apiErrors, authClient
@@ -287,13 +287,16 @@ Abas: **Comprar** · **Meus pedidos** · **Minha conta** · **Sair**.
 Navegação lateral (desktop) / inferior (mobile): **Painel** · **Calendário** · **Pedidos** · **Produtos** ·
 **Clientes** · **Financeiro** (pagamentos, créditos, fidelidade, comprovantes) · **Configurações**. Cada seção
 entra no menu na fase dela; na Fase 3, só **Painel** e **Produtos**.
-- **Produtos (Fase 3, ADM-01, 03, 04 e 05):**
-  - **Lista:** cartões com código, preço, estoque e selos de status; os descontinuados ficam numa seção recolhida no
+- **Produtos (Fase 3, ADM-01 a 05):**
+  - **Lista:** cartões com a capa (ou "Sem foto"), código, preço, estoque e selos de status; os descontinuados ficam numa seção recolhida no
     fim (D-84). No topo, "Lançar produção" e "Novo produto".
   - **Novo produto:** nome, descrição, preço e "sob encomenda". Nasce como rascunho (D-78) e abre a página dele.
   - **Página do produto**, em cartões: **Status** (só as mudanças permitidas: rascunho → "Publicar na vitrine"; à
     venda → "Pausar" ou "Descontinuar"; pausado → "Voltar a vender" ou "Descontinuar"; descontinuado → "Reativar",
-    com confirmação, D-79) · **Estoque** (estoque atual, correção pelo total contado, D-83, e histórico com "Mostrar
+    com confirmação, D-79; sem foto, as mudanças que levam à vitrine ficam travadas, com o motivo, D-86) · **Fotos**
+    (até 6, a primeira com o selo "Capa"; cada uma tem "Usar como capa", "Antes", "Depois" e "Excluir", com
+    confirmação; "Enviar fotos" aceita várias de uma vez e as envia uma por uma, deixando de fora, com aviso, as que
+    passam de 5 MB ou não cabem) · **Estoque** (estoque atual, correção pelo total contado, D-83, e histórico com "Mostrar
     mais"; produto sob encomenda não tem estoque, D-80) · **Dados do produto** · **Excluir** (só se nunca foi
     vendido, com confirmação; vendido no meio tempo, ele fica descontinuado e a tela avisa; se a conexão cair, a
     página busca o produto de novo e mostra se ele já foi excluído).

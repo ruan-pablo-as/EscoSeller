@@ -18,6 +18,7 @@ ou na Application.
   obrigatórios no rascunho, mas podem mudar a qualquer momento.
 - Do rascunho, o produto vai para qualquer um dos outros três status e **não volta a ser `draft`**. Os outros três trocam
   entre si, inclusive `discontinued` → `active`: descontinuar por engano tem volta, com confirmação na tela (D-79).
+- Para aparecer na vitrine (`active` ou `inactive`), o produto precisa de **ao menos uma foto** (D-86, RN-24).
 - Limites do cadastro: nome com até 80 caracteres, em uma linha só; descrição com até 1.000, com quebras de linha se
   quiser; preço de até R$ 9.999,99. Nenhum texto digitado aceita caracteres invisíveis, como os de controle e as marcas
   que invertem a direção do texto (elas fariam um nome aparecer de trás para frente).
@@ -29,6 +30,17 @@ ou na Application.
 Produto que aparece em qualquer `order_item` ou que foi dado em crédito de fidelidade (RN-12) não pode ser excluído
 fisicamente; a ação "remover" passa a ser `discontinued`. Produto nunca vendido pode ser excluído (com as imagens).
 O próprio banco garante a regra (`on delete restrict`, doc 04).
+
+### RN-24 — Fotos do produto
+- Até **6 fotos** por produto, em JPG, PNG ou WebP de até 5 MB cada. A **primeira é a capa**; o dono escolhe a capa e
+  a ordem (ADM-02).
+- A API converte cada foto antes de guardar: WebP com no máximo 800 px no lado maior, mantendo a proporção, em pé
+  (aplica a orientação que a câmera anotou) e sem os dados da câmera, como a localização (D-85).
+- Um produto na vitrine (`active` ou `inactive`) precisa de ao menos uma foto: publicar ou pausar sem foto é recusado,
+  e a última foto dele não pode ser excluída; o dono envia outra antes (D-86). `draft` e `discontinued` podem ficar
+  sem foto. Produtos que já estavam à venda sem foto antes da regra continuam no ar.
+- Excluir uma foto apaga o arquivo; excluir o produto (RN-03) apaga os arquivos de todas as fotos dele. Quem já tinha
+  o endereço da foto ainda pode abri-la por até um dia (cache da CDN, D-85). Descontinuar mantém as fotos.
 
 ### RN-04 — Preço congelado
 O `order_item` guarda `unit_price` e `product_name` do momento da compra. Mudar o preço do produto

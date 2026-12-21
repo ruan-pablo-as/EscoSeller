@@ -158,7 +158,7 @@ erDiagram
 |---|---|---|
 | `customers` | Clientes, **com ou sem conta** | `auth_user_id` vazio = pré-cadastro do dono, só nome e telefone (ex.: comprou no corredor). O login do dono também tem um cliente (D-64) |
 | `products` | Catálogo e estoque atual | `stock_quantity` é o "saldo" do estoque |
-| `product_images` | Fotos de cada produto | A capa é a de `sort_order = 0` |
+| `product_images` | Fotos de cada produto (até 6, RN-24) | A capa é a de `sort_order = 0`; `storage_path` = `<product_id>/<nome aleatório>.webp` no bucket `product-images` |
 | `stock_movements` | "Extrato" do estoque: cada entrada/saída | Σ `quantity_change` = `stock_quantity` |
 | `orders` | Pedidos | `total_amount` documenta o débito no saldo |
 | `order_items` | Itens com data de recebimento | Preço e nome congelados (RN-04) |
@@ -279,9 +279,17 @@ pedidos `confirmed` do mais antigo (`confirmed_at`) para o mais novo. Cada pedid
 
 | Bucket | Visibilidade | Conteúdo |
 |---|---|---|
-| `product-images` | Público (leitura) | Imagens de produto, já redimensionadas (ex.: WebP 800 px) |
+| `product-images` | Público (leitura) | Fotos dos produtos, já convertidas pela API: WebP de até 800 px, sem metadados (D-85). Limite de 1 MB e só `image/webp` no bucket |
 | `payment-receipts` | **Privado** | Comprovantes; acesso só via URL assinada gerada pela API; arquivo removido 90 dias após `reviewed_at` |
 | `brand-assets` | Público (leitura) | Logo, mascote e ícones da marca, enviados manualmente pelo dono (D-35); fora do git |
+
+- Cada foto tem um nome aleatório que nunca se repete, então o arquivo nunca muda. Mesmo assim o cache é de um dia: no
+  plano gratuito, apagar o arquivo não limpa a cópia da CDN, que continua no ar até o cache vencer (D-85). A API grava com uma *secret key* própria, que ignora as políticas do Storage; o bucket não tem política de
+  escrita para `anon` nem `authenticated` (D-87).
+- Ordem das fotos: `sort_order` é único em cada produto, então trocar duas posições de uma vez colidiria no meio. A API
+  primeiro move todas para posições negativas e depois grava cada uma no lugar novo, na mesma transação.
+- Se o Storage falhar ao apagar um arquivo, a foto já saiu do produto: o arquivo só ocupa espaço, e o log da API
+  registra o caminho dele.
 
 Remoção dos comprovantes vencidos: feita pela API quando o admin abre a lista de comprovantes (sem agendador extra).
 Futuro: mover os comprovantes para um armazenamento pessoal do dono.
