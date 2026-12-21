@@ -51,7 +51,7 @@ public sealed class AdminProductEndpointsTests(DatabaseFixture database) : IAsyn
         { "DELETE", "", null },
         { "PUT", "/status", new { status = "active" } },
         { "GET", "/stock-movements", null },
-        { "POST", "/stock-adjustments", new AdjustStockRequest(3, Notes: null) },
+        { "POST", "/stock-adjustments", new AdjustStockRequest(CountedQuantity: 3, ExpectedStockQuantity: 0, Notes: null) },
     };
 
     public async ValueTask InitializeAsync()
@@ -319,9 +319,9 @@ public sealed class AdminProductEndpointsTests(DatabaseFixture database) : IAsyn
         using var production = await RegisterProductionAsync(new ProducedItem(failsLater, 3));
         await using var scope = _api.Services.CreateAsyncScope();
         var repository = scope.ServiceProvider.GetRequiredService<IProductRepository>();
-        var addition = (await FindAsync(repository, changesFirst)).CreateAdjustmentMovement(5, notes: null, _ownerLogin);
-        var withdrawalOfAll = (await FindAsync(repository, failsLater)).CreateAdjustmentMovement(-3, notes: null, _ownerLogin);
-        using var withdrawalInTheMeantime = await AdjustStockAsync(failsLater, -1);
+        var addition = (await FindAsync(repository, changesFirst)).CreateProductionMovement(5, _ownerLogin);
+        var withdrawalOfAll = (await FindAsync(repository, failsLater)).CreateRecountMovement(0, notes: null, _ownerLogin);
+        using var recountInTheMeantime = await RecountAsync(failsLater, stockOnThePage: 3, countedQuantity: 2);
 
         var wasApplied = await repository.ApplyStockMovementsAsync([addition, withdrawalOfAll], Cancellation);
 
@@ -331,15 +331,33 @@ public sealed class AdminProductEndpointsTests(DatabaseFixture database) : IAsyn
     }
 
     [Fact]
-    public async Task AdjustStock_AppearsInTheHistory_NewestFirst_RN23()
+    public async Task ApplyRecount_AfterTheStockChanged_SavesNothing_RN23()
+    {
+        var product = await CreateProductAsync(RedVelvet);
+        using var production = await RegisterProductionAsync(new ProducedItem(product.Id, 5));
+        await using var scope = _api.Services.CreateAsyncScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IProductRepository>();
+        var productAsRead = await FindAsync(repository, product.Id);
+        var recount = productAsRead.CreateRecountMovement(3, notes: null, _ownerLogin);
+        using var recountInTheMeantime = await RecountAsync(product.Id, stockOnThePage: 5, countedQuantity: 4);
+
+        var wasApplied = await repository.ApplyRecountAsync(recount, productAsRead.StockQuantity, Cancellation);
+
+        wasApplied.ShouldBeFalse();
+        (await GetProductAsync(product.Id)).StockQuantity.ShouldBe(4);
+        (await GetStockMovementsAsync(product.Id)).TotalCount.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Recount_AppearsInTheHistoryAsTheDifference_NewestFirst_RN23()
     {
         var product = await CreateProductAsync(RedVelvet);
         using var production = await RegisterProductionAsync(new ProducedItem(product.Id, 24));
-        using var adjustment = await AdjustStockAsync(product.Id, -2, "Quebrados");
+        using var recount = await RecountAsync(product.Id, stockOnThePage: 24, countedQuantity: 22, "Quebrados");
 
         var history = await GetStockMovementsAsync(product.Id);
 
-        adjustment.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        recount.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await GetProductAsync(product.Id)).StockQuantity.ShouldBe(22);
         history.TotalCount.ShouldBe(2);
         history.Items.Select(entry => (entry.QuantityChange, entry.Reason, entry.Notes)).ShouldBe(
@@ -354,7 +372,7 @@ public sealed class AdminProductEndpointsTests(DatabaseFixture database) : IAsyn
     {
         var product = await CreateProductAsync(RedVelvet);
         using var production = await RegisterProductionAsync(new ProducedItem(product.Id, 24));
-        using var adjustment = await AdjustStockAsync(product.Id, -2);
+        using var recount = await RecountAsync(product.Id, stockOnThePage: 24, countedQuantity: 22);
 
         var authors = await ReadMovementAuthorsAsync(product.Id);
 
@@ -366,7 +384,7 @@ public sealed class AdminProductEndpointsTests(DatabaseFixture database) : IAsyn
     {
         var product = await CreateProductAsync(RedVelvet);
         using var production = await RegisterProductionAsync(new ProducedItem(product.Id, 24));
-        using var adjustment = await AdjustStockAsync(product.Id, -2);
+        using var recount = await RecountAsync(product.Id, stockOnThePage: 24, countedQuantity: 22);
 
         var secondPage = await GetStockMovementsAsync(product.Id, "?page=2&pageSize=1");
 
@@ -375,17 +393,63 @@ public sealed class AdminProductEndpointsTests(DatabaseFixture database) : IAsyn
     }
 
     [Fact]
-    public async Task AdjustStock_AtTheSameTime_NeverGoesBelowZero_RN23()
+    public async Task Recount_ManyAtTheSameTime_SavesOnlyOne_RN23()
     {
         var product = await CreateProductAsync(RedVelvet);
         using var production = await RegisterProductionAsync(new ProducedItem(product.Id, 5));
 
-        var withdrawals = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => AdjustStockAsync(product.Id, -1)));
+        var differentCounts = Enumerable.Range(10, 12);
 
-        withdrawals.Count(response => response.StatusCode == HttpStatusCode.NoContent).ShouldBe(5);
-        withdrawals.Count(response => response.StatusCode == HttpStatusCode.BadRequest).ShouldBe(7);
-        (await GetProductAsync(product.Id)).StockQuantity.ShouldBe(0);
-        (await GetStockMovementsAsync(product.Id)).Items.Sum(entry => entry.QuantityChange).ShouldBe(0);
+        var recounts = await Task.WhenAll(differentCounts.Select(count => RecountAsync(product.Id, stockOnThePage: 5, countedQuantity: count)));
+
+        recounts.Count(response => response.StatusCode == HttpStatusCode.NoContent).ShouldBe(1);
+        recounts.Count(response => response.StatusCode == HttpStatusCode.Conflict).ShouldBe(11);
+        var stock = (await GetProductAsync(product.Id)).StockQuantity;
+        differentCounts.ShouldContain(stock);
+        (await GetStockMovementsAsync(product.Id)).Items.Sum(entry => entry.QuantityChange).ShouldBe(stock);
+    }
+
+    [Fact]
+    public async Task Recount_AfterAMovementTheOwnerDidNotSee_IsRefusedAndKeepsIt_D83()
+    {
+        var product = await CreateProductAsync(RedVelvet);
+        using var production = await RegisterProductionAsync(new ProducedItem(product.Id, 10));
+        using var productionInAnotherTab = await RegisterProductionAsync(new ProducedItem(product.Id, 5));
+
+        using var response = await RecountAsync(product.Id, stockOnThePage: 10, countedQuantity: 8);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await GetProductAsync(product.Id)).StockQuantity.ShouldBe(15);
+        (await GetStockMovementsAsync(product.Id)).TotalCount.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Recount_SentAgainAfterSaving_SavesItOnceAndSaysTheStockIsTheCount_D83()
+    {
+        var product = await CreateProductAsync(RedVelvet);
+        using var production = await RegisterProductionAsync(new ProducedItem(product.Id, 24));
+        using var first = await RecountAsync(product.Id, stockOnThePage: 24, countedQuantity: 22);
+
+        using var sentAgain = await RecountAsync(product.Id, stockOnThePage: 24, countedQuantity: 22);
+        var problem = await ReadAsync<ProblemDetails>(sentAgain);
+
+        first.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        sentAgain.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        problem.Detail.ShouldBe("O estoque já é 22.");
+        (await GetStockMovementsAsync(product.Id)).TotalCount.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Recount_ToTheSameStock_ExplainsThatNothingChanged_RN23()
+    {
+        var product = await CreateProductAsync(RedVelvet);
+        using var production = await RegisterProductionAsync(new ProducedItem(product.Id, 5));
+
+        using var response = await RecountAsync(product.Id, stockOnThePage: 5, countedQuantity: 5);
+        var problem = await ReadAsync<ProblemDetails>(response);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        problem.Detail.ShouldBe("O estoque já é 5.");
     }
 
     [Fact]
@@ -493,8 +557,10 @@ public sealed class AdminProductEndpointsTests(DatabaseFixture database) : IAsyn
     private Task<HttpResponseMessage> RegisterProductionAsync(params ProducedItem[] items) =>
         Owner.PostAsJsonAsync(ProductionUrl, new RegisterProductionRequest(items), Cancellation);
 
-    private Task<HttpResponseMessage> AdjustStockAsync(Guid productId, int quantityChange, string? notes = null) =>
-        Owner.PostAsJsonAsync($"{ProductsUrl}/{productId}/stock-adjustments", new AdjustStockRequest(quantityChange, notes), Cancellation);
+    /// <summary>Recounts the way a page does: with the stock it showed when the owner started counting.</summary>
+    private Task<HttpResponseMessage> RecountAsync(Guid productId, int stockOnThePage, int countedQuantity, string? notes = null) =>
+        Owner.PostAsJsonAsync(
+            $"{ProductsUrl}/{productId}/stock-adjustments", new AdjustStockRequest(countedQuantity, stockOnThePage, notes), Cancellation);
 
     private async Task<ProductRemoval> RemoveAsync(Guid productId)
     {

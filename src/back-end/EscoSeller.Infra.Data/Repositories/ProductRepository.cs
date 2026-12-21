@@ -71,6 +71,26 @@ internal sealed class ProductRepository(EscoSellerDbContext database) : IProduct
         return true;
     }
 
+    public async Task<bool> ApplyRecountAsync(StockMovement recount, int expectedStockQuantity, CancellationToken cancellationToken)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+
+        var changedProducts = await database.Products
+            .Where(product => product.Id == recount.ProductId && product.StockQuantity == expectedStockQuantity)
+            .ExecuteUpdateAsync(
+                update => update.SetProperty(product => product.StockQuantity, product => product.StockQuantity + recount.QuantityChange),
+                cancellationToken);
+        if (changedProducts != 1)
+        {
+            return false;
+        }
+
+        database.StockMovements.Add(recount);
+        await database.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
     public async Task<Page<StockMovement>> ListStockMovementsAsync(Guid productId, PageRequest page, CancellationToken cancellationToken)
     {
         var movementsOfProduct = database.StockMovements

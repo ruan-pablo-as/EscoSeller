@@ -155,66 +155,67 @@ public sealed class ProductTests
     }
 
     [Fact]
-    public void CreateAdjustmentMovement_OfAMadeToOrderProduct_IsRefused_RN21()
+    public void CreateRecountMovement_OfAMadeToOrderProduct_IsRefused_RN21()
     {
         var product = Product.CreateDraft(RedVelvet with { IsMadeToOrder = true }, Now);
 
-        var error = Should.Throw<DomainRuleException>(() => product.CreateAdjustmentMovement(10, notes: null, Owner));
+        var error = Should.Throw<DomainRuleException>(() => product.CreateRecountMovement(10, notes: null, Owner));
 
         error.Message.ShouldBe("\"Cookie Red Velvet\" é sob encomenda e não usa estoque.");
     }
 
     [Fact]
-    public void CreateAdjustmentMovement_BelowZero_ExplainsTheCurrentStock_RN23()
+    public void CreateRecountMovement_RecordsTheDifferenceToTheCurrentStock_RN23()
     {
         var product = Product.CreateDraft(RedVelvet, Now);
 
-        var error = Should.Throw<DomainRuleException>(() => product.CreateAdjustmentMovement(-2, notes: null, Owner));
+        var movement = product.CreateRecountMovement(7, notes: null, Owner);
 
-        error.Message.ShouldBe("O estoque atual é 0: não dá para tirar 2.");
+        movement.QuantityChange.ShouldBe(7);
+        movement.Reason.ShouldBe(StockMovementReason.Adjustment);
     }
 
     [Theory]
-    [InlineData(0, "Informe quanto entra ou sai do estoque.")]
+    [InlineData(-1, "A quantidade contada não pode ser negativa.")]
+    [InlineData(0, "O estoque já é 0.")]
     [InlineData(StockMovement.MaxQuantity + 1, "Use no máximo 10000 unidades por lançamento.")]
-    public void CreateAdjustmentMovement_WithInvalidQuantity_ExplainsWhatIsWrong_RN23(int quantityChange, string message)
+    public void CreateRecountMovement_WithInvalidQuantity_ExplainsWhatIsWrong_RN23(int countedQuantity, string message)
     {
         var product = Product.CreateDraft(RedVelvet, Now);
 
-        var error = Should.Throw<DomainRuleException>(() => product.CreateAdjustmentMovement(quantityChange, notes: null, Owner));
+        var error = Should.Throw<DomainRuleException>(() => product.CreateRecountMovement(countedQuantity, notes: null, Owner));
 
         error.Message.ShouldBe(message);
     }
 
     [Fact]
-    public void CreateAdjustmentMovement_WithNotesTooLong_IsRefused()
+    public void CreateRecountMovement_WithNotesTooLong_IsRefused()
     {
         var product = Product.CreateDraft(RedVelvet, Now);
         var tooLongNotes = new string('a', StockMovement.NotesMaxLength + 1);
 
-        var error = Should.Throw<DomainRuleException>(() => product.CreateAdjustmentMovement(3, tooLongNotes, Owner));
+        var error = Should.Throw<DomainRuleException>(() => product.CreateRecountMovement(3, tooLongNotes, Owner));
 
         error.Message.ShouldBe("Use no máximo 200 caracteres na observação.");
     }
 
     [Fact]
-    public void CreateAdjustmentMovement_WithANullCharacterInTheNotes_IsRefused()
+    public void CreateRecountMovement_WithANullCharacterInTheNotes_IsRefused()
     {
         var product = Product.CreateDraft(RedVelvet, Now);
 
-        var error = Should.Throw<DomainRuleException>(() => product.CreateAdjustmentMovement(3, "Recon\0tagem", Owner));
+        var error = Should.Throw<DomainRuleException>(() => product.CreateRecountMovement(3, "Recon\0tagem", Owner));
 
         error.Message.ShouldBe("A observação tem caracteres inválidos.");
     }
 
     [Fact]
-    public void CreateAdjustmentMovement_KeepsTheTrimmedNotes()
+    public void CreateRecountMovement_KeepsTheTrimmedNotes()
     {
         var product = Product.CreateDraft(RedVelvet, Now);
 
-        var movement = product.CreateAdjustmentMovement(3, "  Recontagem  ", Owner);
+        var movement = product.CreateRecountMovement(3, "  Recontagem  ", Owner);
 
-        movement.Reason.ShouldBe(StockMovementReason.Adjustment);
         movement.Notes.ShouldBe("Recontagem");
     }
 
