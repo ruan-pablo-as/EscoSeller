@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CONNECTION_DROP, fakeApi } from '../../test/fakeApi'
@@ -30,6 +30,10 @@ function sentRecounts(api: { calls: { method: string; body: unknown }[] }) {
   return api.calls.filter((call) => call.method === 'POST').map((call) => call.body)
 }
 
+function waitForStockOnScreen(text: string) {
+  return waitFor(() => expect(screen.getByText(/Estoque atual:/)).toHaveTextContent(text))
+}
+
 async function recount(quantity: string, notes = '') {
   await userEvent.type(await countField(), quantity)
   if (notes) {
@@ -54,7 +58,7 @@ describe('StockPanel (ADM-04, RN-23)', () => {
     await recount('22', '2 quebrados')
 
     expect(await screen.findByText('Estoque atualizado para 22 unidades.')).toBeInTheDocument()
-    expect(screen.getByText(/Estoque atual:/)).toHaveTextContent('Estoque atual: 22 unidades')
+    await waitForStockOnScreen('Estoque atual: 22 unidades')
     expect(sentRecounts(api)).toEqual([{ countedQuantity: 22, expectedStockQuantity: 24, notes: '2 quebrados' }])
   })
 
@@ -70,7 +74,7 @@ describe('StockPanel (ADM-04, RN-23)', () => {
 
     // A sale while the owner counts. The page fetches the product again, as when the phone is unlocked.
     await act(() => queryClient.invalidateQueries({ queryKey: adminProductKeys.details(redVelvet.id) }))
-    expect(screen.getByText(/Estoque atual:/)).toHaveTextContent('Estoque atual: 21 unidades')
+    await waitForStockOnScreen('Estoque atual: 21 unidades')
     await recount('24')
 
     expect(await screen.findByText(/Nada foi salvo: o estoque mudou/)).toBeInTheDocument()
