@@ -97,6 +97,9 @@ Moq (histórico de telemetria).
   resposta é 409 com o aviso para recarregar. O front devolve o **texto** que recebeu, sem converter em data: o `Date` do
   JavaScript corta os microssegundos, e a comparação falharia sempre. Cada resposta já traz o `updatedAt` para o próximo
   salvamento. Pedidos, pagamentos e créditos seguem o mesmo contrato quando chegarem.
+- **A correção de estoque devolve o estoque que a tela mostrava (D-83):** em `expectedStockQuantity`, o de antes da
+  contagem. Se o estoque já é o total contado, a resposta é 400 ("O estoque já é N."); se ele não é mais o que a tela
+  mostrava, é 409 e nada é gravado.
 - Paginação: `?page=1&pageSize=20` (no máximo 100), com a resposta `{ items, totalCount }`.
 - Operações que mexem em estoque/saldo rodam em **transação** e com atualização condicional de
   estoque (`UPDATE ... SET stock = stock - @q WHERE id = @id AND stock >= @q`) para evitar venda acima do estoque.
@@ -133,7 +136,7 @@ Moq (histórico de telemetria).
 | PUT | `/api/admin/products/{id}/status` | ADM-03, RN-01 |
 | POST/DELETE/PUT | `/api/admin/products/{id}/images` | ADM-02 |
 | GET | `/api/admin/products/{id}/stock-movements?page=&pageSize=` | ADM-04, RN-23 |
-| POST | `/api/admin/products/{id}/stock-adjustments` (correção, com sinal) | ADM-04, RN-23 |
+| POST | `/api/admin/products/{id}/stock-adjustments` (correção: `{ countedQuantity, expectedStockQuantity, notes }`, a API grava a diferença, D-83) | ADM-04, RN-23 |
 | POST | `/api/admin/stock/production` (vários produtos, tudo ou nada) | ADM-04, RN-23 |
 | GET/POST/PUT | `/api/admin/customers` | ADM-06, ADM-21 |
 | GET | `/api/admin/customers/link-reviews` (contas novas aguardando validação do pré-cadastro) | ADM-22 |

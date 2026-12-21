@@ -19,7 +19,8 @@ ou na Application.
 - Do rascunho, o produto vai para qualquer um dos outros três status e **não volta a ser `draft`**. Os outros três trocam
   entre si, inclusive `discontinued` → `active`: descontinuar por engano tem volta, com confirmação na tela (D-79).
 - Limites do cadastro: nome com até 80 caracteres, em uma linha só; descrição com até 1.000, com quebras de linha se
-  quiser; preço de até R$ 9.999,99.
+  quiser; preço de até R$ 9.999,99. Nenhum texto digitado aceita caracteres invisíveis, como os de controle e as marcas
+  que invertem a direção do texto (elas fariam um nome aparecer de trás para frente).
 
 ### RN-02 — Esgotado
 "Esgotado" **não é status**: é derivado de `stock_quantity = 0` em um produto `active` que **não** é sob encomenda.
@@ -50,12 +51,16 @@ como sob encomenda, a quantidade fica guardada e volta a valer se ele for desmar
 - `stock_quantity` nunca é editado diretamente, só por movimentações. Produto novo começa com zero.
 - **Produção (`production`):** o dono lança a quantidade de vários produtos de uma vez (D-81). Entra tudo ou nada: se um
   item for inválido, nenhum é lançado.
-- **Correção (`adjustment`):** em um produto, com sinal (+ ou −) e observação opcional. Serve para contagem, perda ou
-  descarte, e nunca deixa o estoque negativo.
+- **Correção (`adjustment`):** em um produto, o dono informa quantas unidades estão livres para venda agora (sem contar
+  as que já são de pedidos), com observação opcional, e a API grava a diferença para o estoque atual (D-83). Serve para
+  contagem, perda ou descarte. A tela manda junto o estoque que mostrava antes da contagem: se uma venda, uma produção
+  ou outra correção o mudou desde então, nada é gravado e a tela pede para contar de novo, em vez de desfazer aquela
+  movimentação. Se o estoque já é o total contado, nada muda ("O estoque já é N."), então enviar o mesmo total de novo
+  não soma.
 - A observação da correção **não leva nome nem outro dado de cliente**: ela não é ligada a ninguém, então continuaria ali
   depois da exclusão da conta da pessoa (RN-19).
 - Limites, só contra erro de digitação: 10.000 unidades por lançamento, 200 produtos por produção e 200 caracteres na
-  observação, em uma linha só.
+  observação, em uma linha só e sem caracteres invisíveis.
 - `sale` e `cancellation` só nascem de pedidos, nunca de um lançamento manual.
 
 ## Pedidos
@@ -194,6 +199,8 @@ saldo = Σ pagamentos + Σ créditos − Σ total dos pedidos confirmed
   créditos e comprovantes dele, que podem conter dados pessoais — e apagar os arquivos de comprovante; só depois excluir
   o login. Assim, uma falha no meio do caminho nunca deixa dados pessoais para trás. Um cliente anonimizado nunca entra
   numa revisão de ligação (RN-22).
+- As observações das correções de estoque não são ligadas a ninguém (RN-23). Se o nome da pessoa aparecer em alguma,
+  ele vira "cliente removido" na mesma etapa.
 
 ### RN-22 — Cliente sem conta
 - O admin **pré-cadastra** o cliente só com **nome e telefone** (sem e-mail) e lança pedidos, pagamentos e créditos

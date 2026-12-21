@@ -95,7 +95,7 @@ Tokens semânticos (são exatamente os de `tokens.css`):
 | Superfícies e texto | `bg`, `surface`, `text`, `text-muted`, `border`, `border-subtle` |
 | Ações | `primary`, `primary-hover`, `on-primary`, `accent`, `on-accent` |
 | Estados | `danger`, `on-danger`, `success`, `on-success`, `warning`, `on-warning`, `info` |
-| Outros | `highlight` (terracotta, só áreas grandes), `decor` (blush, ilustrações), `focus-ring` |
+| Outros | `highlight` (terracotta, só áreas grandes), `decor` (blush, ilustrações), `focus-ring`, `overlay` (fundo escurecido atrás dos diálogos) |
 
 - `on-X` = cor de texto que contrasta com o fundo `X`.
 - O tema escuro **redefine só os semânticos**; nenhum componente muda para suportar tema.
@@ -113,24 +113,28 @@ abaixo dela.
 src/front-end/src/
 ├── styles/        tokens.css, globals.css                 ← base de tudo
 ├── components/
-│   ├── ui/        peças genéricas: Button, ButtonLink, Link, Card, Badge, Alert, TextField, LoadingMessage
-│   │              (prontas); Dialog, Money, EmptyState (futuras)
-│   ├── form/      ligação com o React Hook Form: FormTextField (pronta; leva o foco ao primeiro campo com erro
-│   │              de validação; erro vindo do servidor pede `setError` com `shouldFocus: true`)
-│   └── layout/    CenteredPage (pronta); AppShell, BottomNav, Sidebar, PageHeader, Section (futuras)
+│   ├── ui/        peças genéricas (prontas): Button, ButtonLink, Link, Card, CardLink (o cartão inteiro é o link),
+│   │              Badge, Alert, TextField, TextAreaField, NumberField (dinheiro e quantidades), Checkbox,
+│   │              ConfirmDialog (confirmação; tom `danger` para ações destrutivas), Disclosure (seção recolhível),
+│   │              EmptyState, SkeletonList (esqueleto das listas), LoadingMessage; Money (futura)
+│   ├── form/      ligação com o React Hook Form (prontas): FormTextField, FormTextAreaField, FormNumberField,
+│   │              FormCheckbox e showFieldErrorsFromApi (põe as mensagens da API nos campos). O foco vai ao primeiro
+│   │              campo com erro, de validação ou vindo do servidor
+│   └── layout/    CenteredPage, PageHeader (título da página, caminho de volta, selos e ações) (prontas)
 ├── features/      uma pasta por domínio, cada uma com index.ts público
 │   ├── auth/      sessão (AuthProvider, useAuth), guardas de rota, formulários de entrada, cadastro e senha,
 │   │              telas dos links de e-mail (ConfirmEmailPanel, ResetPasswordPanel)
 │   ├── account/   MyProfileCard, ProfileForm, useMyProfile, RequireOwner
-│   ├── shell/     CustomerLayout, AdminLayout, AppHeader, OwnerSwitch (moldura das áreas logadas)
+│   ├── shell/     CustomerLayout, AdminLayout, AdminNav, AppHeader, OwnerSwitch (moldura das áreas logadas)
 │   ├── health/    ApiStatus, LiveApiStatus (servidor acordando / online)
 │   ├── catalog/   ProductCard, ProductGrid, useProducts
 │   ├── cart/      CartDrawer, CartLine, useCart
 │   ├── orders/    OrderCard, OrderList, ApprovalBanner
 │   ├── finance/   PixCard, BalanceCard, ReceiptUploadDialog
-│   └── admin-*/   produtos, pedidos, financeiro, calendário, métricas, clientes
+│   ├── admin-products/  lista, cadastro, página do produto (status, estoque, dados, exclusão) e produção da semana
+│   └── admin-*/   pedidos, financeiro, calendário, métricas, clientes
 ├── pages/         só montam peças, sem lógica própria
-├── lib/           brand, env, cx (classes), format (dinheiro, data, telefone), phone, apiClient, authClient
+├── lib/           brand, env, cx (classes), format (dinheiro, data, telefone), phone, apiClient, apiErrors, authClient
 └── app/           rotas e providers (idioma, TanStack Query, sessão)
 ```
 
@@ -227,7 +231,7 @@ O visual genérico vem dos padrões que todo mundo repete, não da biblioteca em
 
 ## Telas
 
-### Rotas e acesso (Fase 2)
+### Rotas e acesso
 Caminhos em inglês (docs/12); os textos das telas em pt-BR.
 
 | Rota | Tela | Quem acessa |
@@ -240,6 +244,9 @@ Caminhos em inglês (docs/12); os textos das telas em pt-BR.
 | `/auth/reset-password` | Criar nova senha (link do e-mail de recuperação) | Qualquer um com o link |
 | `/shop`, `/account` | Área do cliente: Comprar e Minha conta | Logado com cadastro de cliente |
 | `/admin` | Painel do dono | Só o dono |
+| `/admin/products`, `/admin/products/new` | Produtos e Novo produto (Fase 3) | Só o dono |
+| `/admin/products/production` | Produção da semana (Fase 3) | Só o dono |
+| `/admin/products/:productId` | Página do produto (Fase 3) | Só o dono |
 
 - Rota logada sem sessão leva a `/login` e, depois de entrar, volta para onde a pessoa estava (só caminhos internos).
 - **Links dos e-mails (D-67):** `/auth/confirm` e `/auth/reset-password` só usam o link quando a pessoa toca no
@@ -278,7 +285,28 @@ Abas: **Comprar** · **Meus pedidos** · **Minha conta** · **Sair**.
 
 ### Admin
 Navegação lateral (desktop) / inferior (mobile): **Painel** · **Calendário** · **Pedidos** · **Produtos** ·
-**Clientes** · **Financeiro** (pagamentos, créditos, fidelidade, comprovantes) · **Configurações**.
+**Clientes** · **Financeiro** (pagamentos, créditos, fidelidade, comprovantes) · **Configurações**. Cada seção
+entra no menu na fase dela; na Fase 3, só **Painel** e **Produtos**.
+- **Produtos (Fase 3, ADM-01, 03, 04 e 05):**
+  - **Lista:** cartões com código, preço, estoque e selos de status; os descontinuados ficam numa seção recolhida no
+    fim (D-84). No topo, "Lançar produção" e "Novo produto".
+  - **Novo produto:** nome, descrição, preço e "sob encomenda". Nasce como rascunho (D-78) e abre a página dele.
+  - **Página do produto**, em cartões: **Status** (só as mudanças permitidas: rascunho → "Publicar na vitrine"; à
+    venda → "Pausar" ou "Descontinuar"; pausado → "Voltar a vender" ou "Descontinuar"; descontinuado → "Reativar",
+    com confirmação, D-79) · **Estoque** (estoque atual, correção pelo total contado, D-83, e histórico com "Mostrar
+    mais"; produto sob encomenda não tem estoque, D-80) · **Dados do produto** · **Excluir** (só se nunca foi
+    vendido, com confirmação; vendido no meio tempo, ele fica descontinuado e a tela avisa; se a conexão cair, a
+    página busca o produto de novo e mostra se ele já foi excluído).
+  - **Correção pelo total contado (D-83):** a tela guarda o estoque que mostrava quando a página abriu (ou depois da
+    última resposta da correção) e o manda junto, mesmo que o estoque na tela mude no meio da contagem, como quando
+    o celular é desbloqueado. Se ele mudou, nada é salvo, o total digitado é apagado e a tela pede para contar de novo.
+  - **Página desatualizada (D-82):** salvar devolve a versão que a tela abriu; se o produto mudou em outra aba, a
+    tela mostra o aviso da API e "Recarregar dados". Mudar o status na mesma página não apaga o que foi digitado nos
+    dados. Se recarregar não funcionar, o aviso continua, com o que foi digitado e um "Tente de novo".
+  - **Produção da semana:** todos os produtos com estoque numa tela só (D-81); sob encomenda e descontinuados ficam
+    de fora. "Revisar e lançar" mostra o resumo (D-84) e grava tudo ou nada. Se a conexão cair, a tela busca o
+    estoque de novo e pede para conferir antes de lançar de novo, porque lançar duas vezes soma duas vezes; enquanto
+    o estoque não carregar, lançar fica bloqueado. Os avisos ficam junto do botão, para onde o foco volta.
 - **Clientes** mostra no topo as contas novas aguardando validação, lado a lado com o pré-cadastro de mesmo telefone
   (nome digitado, e-mail da conta, nome do pré-cadastro, saldo), com **Ligar** e **Outra pessoa** (ADM-22).
 - **Dono também é cliente (D-64):** o login do dono vê um atalho fixo para alternar entre **Área do cliente** e

@@ -18,6 +18,7 @@ public sealed class UpdateMyProfileValidatorTests
     [InlineData(null)]
     [InlineData("   ")]
     [InlineData("Ana\tSouza")]
+    [InlineData("\u202EazuoS anA")]
     public void Validate_WithMissingOrInvalidName_FailsOnTheName(string? fullName)
     {
         var result = _validator.Validate(new UpdateMyProfileRequest(fullName, "(41) 99999-8888"));

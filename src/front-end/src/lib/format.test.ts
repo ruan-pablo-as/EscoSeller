@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDateOnly, formatMoney, formatPhone } from './format'
+import { formatDateOnly, formatDateTime, formatMoney, formatPhone, formatSignedQuantity, formatUnits } from './format'
 
 const NON_BREAKING_SPACE = ' '
 
@@ -24,5 +24,31 @@ describe('formatPhone', () => {
     ['4412345678901', '4412345678901'],
   ])('shows %s as %s', (storedPhone, shownPhone) => {
     expect(formatPhone(storedPhone)).toBe(shownPhone)
+  })
+})
+
+describe('formatDateTime', () => {
+  it('shows the moment in Brasília time (UTC-3)', () => {
+    expect(formatDateTime('2026-12-20T15:30:00.123456Z')).toBe('20/12/2026, 12:30')
+  })
+})
+
+describe('formatUnits', () => {
+  it.each([
+    [1, '1 unidade'],
+    [0, '0 unidades'],
+    [1200, '1.200 unidades'],
+  ])('shows %s as %s', (quantity, text) => {
+    expect(formatUnits(quantity)).toBe(text)
+  })
+})
+
+describe('formatSignedQuantity', () => {
+  it.each([
+    [24, '+24'],
+    [-2, '-2'],
+    [1200, '+1.200'],
+  ])('shows %s as %s', (change, text) => {
+    expect(formatSignedQuantity(change)).toBe(text)
   })
 })

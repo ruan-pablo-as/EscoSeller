@@ -11,7 +11,7 @@ public sealed class SaveProductValidator : AbstractValidator<SaveProductRequest>
         RuleFor(request => request.Name)
             .NotEmpty().WithMessage("Informe o nome do produto.")
             .Must(name => name.TrimOrEmpty().Length <= Product.NameMaxLength).WithMessage($"Use no máximo {Product.NameMaxLength} caracteres.")
-            .Must(name => !name.TrimOrEmpty().Any(char.IsControl)).WithMessage("O nome tem caracteres inválidos.");
+            .Must(name => !SingleLineText.HasInvalidCharacters(name.TrimOrEmpty())).WithMessage("O nome tem caracteres inválidos.");
 
         RuleFor(request => request.Description)
             .Must(description => description.TrimOrEmpty().Length <= Product.DescriptionMaxLength)

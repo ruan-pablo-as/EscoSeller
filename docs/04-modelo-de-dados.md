@@ -194,6 +194,9 @@ stock_quantity = Σ stock_movements.quantity_change
 ```
 
 - Atualizações sempre relativas e atômicas: `set balance = balance + @delta`, `set stock_quantity = stock_quantity - @q where stock_quantity >= @q`.
+- **Correção pelo total contado (D-83):** também relativa (`set stock_quantity = stock_quantity + @diferença`), mas só
+  grava `where stock_quantity = @estoque_que_a_tela_mostrou`. Se uma venda ou uma produção entrou enquanto o dono
+  contava, nada é gravado e a tela pede para contar de novo.
 - **Uma edição nunca desfaz outra em silêncio** (D-82), em `orders`, `products`, `payments` e `credits`: quem salva por
   último recebe um aviso em vez de sobrescrever. São duas proteções:
   - **página aberta antes da outra edição** (ex.: celular e computador): a tela devolve o `updated_at` que recebeu, e a API

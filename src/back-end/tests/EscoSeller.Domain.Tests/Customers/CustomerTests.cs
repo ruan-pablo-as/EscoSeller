@@ -21,6 +21,7 @@ public sealed class CustomerTests
     [Theory]
     [InlineData("   ", "41 99999-8888", "Informe o seu nome.")]
     [InlineData("Nome\u0007Estranho", "41 99999-8888", "O nome tem caracteres inválidos.")]
+    [InlineData("\u202EazuoS anA", "41 99999-8888", "O nome tem caracteres inválidos.")]
     [InlineData("Ana Souza", "123", "Informe um telefone com DDD.")]
     public void UpdateProfile_WithInvalidData_ExplainsWhatIsWrong(string fullName, string typedPhone, string message)
     {

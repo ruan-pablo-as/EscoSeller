@@ -92,19 +92,23 @@ public sealed class Product
         return new StockMovement(Id, quantity, StockMovementReason.Production, createdBy);
     }
 
-    /// <summary>For a manual correction: a recount, a loss, a discard. See <see cref="CreateProductionMovement"/>.</summary>
-    /// <param name="quantityChange">Signed: what goes in (+) or out (-) of the stock.</param>
-    public StockMovement CreateAdjustmentMovement(int quantityChange, string? notes, Guid createdBy)
+    /// <summary>
+    /// For a recount after a loss, a discard or a count that did not match: the owner says how many units there are now,
+    /// and the movement records the difference (RN-23). The difference is right only while the stock is still the one
+    /// the owner was looking at, so it is saved only if nobody changed the stock in the meantime (D-83, docs/04).
+    /// </summary>
+    public StockMovement CreateRecountMovement(int countedQuantity, string? notes, Guid createdBy)
     {
         EnsureUsesStock();
-        if (quantityChange == 0)
+        if (countedQuantity < 0)
         {
-            throw new DomainRuleException("Informe quanto entra ou sai do estoque.");
+            throw new DomainRuleException("A quantidade contada não pode ser negativa.");
         }
 
-        if (StockQuantity + quantityChange < 0)
+        var quantityChange = countedQuantity - StockQuantity;
+        if (quantityChange == 0)
         {
-            throw new DomainRuleException($"O estoque atual é {StockQuantity}: não dá para tirar {-quantityChange}.");
+            throw new DomainRuleException($"O estoque já é {StockQuantity}.");
         }
 
         return new StockMovement(Id, quantityChange, StockMovementReason.Adjustment, createdBy, notes);
@@ -130,7 +134,7 @@ public sealed class Product
             throw new DomainRuleException($"Use no máximo {NameMaxLength} caracteres no nome.");
         }
 
-        if (name.Any(char.IsControl))
+        if (SingleLineText.HasInvalidCharacters(name))
         {
             throw new DomainRuleException("O nome tem caracteres inválidos.");
         }

@@ -20,6 +20,7 @@ public sealed class SaveProductValidatorTests
     [InlineData(null)]
     [InlineData("   ")]
     [InlineData("Cookie\tRed Velvet")]
+    [InlineData("Cookie\u2028Red Velvet")]
     public void Validate_WithMissingOrInvalidName_FailsOnTheName(string? name)
     {
         var invalidFields = InvalidFieldsOf(ValidRequest with { Name = name });

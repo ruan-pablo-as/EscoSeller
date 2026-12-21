@@ -40,7 +40,7 @@ public sealed class StockMovement
             throw new DomainRuleException($"Use no máximo {NotesMaxLength} caracteres na observação.");
         }
 
-        if (trimmedNotes is not null && trimmedNotes.Any(char.IsControl))
+        if (trimmedNotes is not null && SingleLineText.HasInvalidCharacters(trimmedNotes))
         {
             throw new DomainRuleException("A observação tem caracteres inválidos.");
         }

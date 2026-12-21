@@ -32,6 +32,13 @@ public interface IProductRepository
     /// <returns>False when a product no longer exists or its stock would become negative. Then nothing is saved.</returns>
     Task<bool> ApplyStockMovementsAsync(IReadOnlyCollection<StockMovement> movements, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Saves a recount only if the stock is still <paramref name="expectedStockQuantity"/>, the value its difference
+    /// was calculated from: a sale in the meantime would make the difference wrong (RN-23, D-83).
+    /// </summary>
+    /// <returns>False when the stock changed in the meantime. Then nothing is saved.</returns>
+    Task<bool> ApplyRecountAsync(StockMovement recount, int expectedStockQuantity, CancellationToken cancellationToken);
+
     /// <summary>The stock movements of a product, newest first.</summary>
     Task<Page<StockMovement>> ListStockMovementsAsync(Guid productId, PageRequest page, CancellationToken cancellationToken);
 }

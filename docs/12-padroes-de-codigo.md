@@ -47,6 +47,7 @@ Teste rápido: **apague o comentário. O código ainda é claro?** Se não, o pr
 | Rascunho (produto ainda não publicado) | `Draft` |
 | Esgotado | `IsSoldOut` |
 | Produção da semana · Correção de estoque | `Production` · `Adjustment` |
+| Correção pelo total contado (D-83) | `Recount`: o caso de uso `AdjustStock` grava um `StockMovement` de motivo `Adjustment` |
 | Sob encomenda | `MadeToOrder` |
 | Pedido · Item do pedido | `Order` · `OrderItem` |
 | Data de recebimento | `DeliveryDate` |

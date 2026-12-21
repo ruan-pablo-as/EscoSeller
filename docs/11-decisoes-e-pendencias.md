@@ -86,6 +86,8 @@
 | D-80 | 2026-12-20 | Produto sob encomenda não usa estoque: vende com estoque zero, nunca fica "Esgotado" e o pedido não movimenta o estoque | Pela regra antiga, um produto feito só sob encomenda apareceria sempre como "Esgotado" |
 | D-81 | 2026-12-20 | Produção da semana lançada numa tela só, com todos os produtos, gravada tudo ou nada; correções ficam na página de cada produto | Menos toques na tarefa semanal do dono; um erro no meio não deixa metade lançada |
 | D-82 | 2026-12-20 | Salvar uma página desatualizada é recusado: a tela devolve o `updatedAt` que recebeu e, se o registro mudou depois, a API responde 409 com o aviso para recarregar. Vale agora para os dados e o status dos produtos; pedidos, pagamentos e créditos seguem a mesma regra quando chegarem | O dono usa celular e computador. Na revisão, salvar uma aba antiga fez um preço novo voltar ao antigo sem nenhum aviso: o `xmin` só protege requisições ao mesmo tempo. Movimentação de estoque não muda o `updatedAt`, então uma venda não atrapalha a edição |
+| D-83 | 2026-12-20 | A correção de estoque recebe o total contado, não a variação, e o estoque que a tela mostrava antes da contagem. A API grava a diferença só se o estoque ainda é aquele; se uma venda ou uma produção o mudou, responde 409 e a tela pede para contar de novo. Se o estoque já é o total, nada muda, então reenviar não soma de novo | Escolha do dono: contar e digitar o total é mais simples que calcular a diferença, e reenviar depois de uma queda de conexão não soma de novo. O estoque visto veio da revisão de segurança: sem ele, uma venda feita durante a contagem seria desfeita em silêncio |
+| D-84 | 2026-12-20 | Telas do catálogo: a produção da semana mostra um resumo antes de lançar, e a lista de produtos deixa os descontinuados numa seção recolhida no fim | Escolhas do dono: lançar a produção não se desfaz pela tela (só corrigindo produto por produto), e os descontinuados quase nunca são abertos |
 
 ## Pendências
 
@@ -116,23 +118,22 @@ Itens das revisões que só fazem sentido quando o código chegar lá (os já fe
 
 | Fase | Nota |
 |---|---|
-| 3 (telas) | `callApi` (`src/front-end/src/lib/apiClient.ts`) precisa aceitar resposta 204, sem corpo: lançar produção e corrigir estoque respondem assim |
-| 3 (telas) | Produção ou correção enviada duas vezes soma duas vezes: botão desabilitado durante o envio e, se a rede falhar, recarregar o estoque antes de permitir reenviar |
-| 3 (telas) | Dica junto da observação da correção: "não escreva nome de cliente" (RN-23) |
-| 3 (telas) | Se a lista de produtos também trocar status, ela precisa devolver o `updatedAt` de cada produto (hoje só a página do produto devolve, D-82) |
+| 3 em diante | Se a lista de produtos ganhar a troca de status, ela precisa devolver o `updatedAt` de cada produto (hoje só a página do produto devolve, D-82) |
 | 3 (imagens) | Avaliar uma chave que só alcance o Storage, ou uma *secret key* só da API: a `service_role` também administra os logins |
 | 3 (imagens) | Nomes de arquivo aleatórios no bucket público, e excluir um produto apaga também os arquivos dele (RN-03) |
 | 3 (imagens) | Limite pequeno para o corpo das requisições (o padrão do servidor é cerca de 30 MB), com um maior só no envio de arquivos |
 | 4 | A vitrine filtra pelos status que **podem** aparecer (`active` e `inactive`), com DTO próprio e teste: um status novo nunca aparece por esquecimento |
+| 4 | O site é um pacote só, de 756 kB (o Vite avisa acima de 500 kB): carregar as páginas do painel sob demanda (`React.lazy`), para o cliente não baixar as telas do dono |
 | 4 | `ApplyStockMovementsAsync` abre a própria transação: adaptar para a confirmação do pedido gravar pedido, saldo e estoque numa só (RN-06) |
 | 4 | Pedido de um produto excluído naquele instante: a chave estrangeira recusa a gravação; responder com um aviso, não com erro 500 |
 | 6 | Pagamento ou crédito enviado duas vezes soma duas vezes: uma chave por envio, com índice único no banco |
-| 6 | RN-19: anonimizar o cliente (inclusive `notes` e arquivos de comprovante) **antes** de excluir o login (D-68) |
+| 6 | RN-19: anonimizar o cliente (inclusive `notes` e arquivos de comprovante) **antes** de excluir o login (D-68), e procurar o nome dele nas observações das correções de estoque (`stock_movements.notes`), que não são ligadas a ninguém |
 | 6 | Aviso fixo de cadastro aguardando validação, com o botão do WhatsApp da loja (RN-22, D-68; tela em docs/06) |
 | 11 | Aceite da política de privacidade no cadastro (D-68) |
 | 11 | CSP junto com a decisão sobre o Storybook na mesma origem do site (doc 07) |
 | 4 | Pedidos falsos podem esgotar o estoque: CAPTCHA no cadastro e na recuperação de senha (gratuito, RNF-06; o Supabase Auth aceita CAPTCHA nos dois) e limite de pedidos em aberto por cliente |
 | 4 | Religar *Allow new users to sign up* no Supabase quando a vitrine e o CAPTCHA estiverem no ar (D-72) |
+| 4 | Antes de religar o cadastro: o trigger que cria o cliente tira do nome só os caracteres de controle; deve tirar também as marcas de direção do texto e as quebras de linha Unicode, que a API já recusa (`SingleLineText`) |
 | 4 | Opcional: limpar logins não confirmados há mais de alguns dias (job `pg_cron` no Supabase), para um e-mail cadastrado por outra pessoa não ficar preso |
 | 4 e 5 | Cancelar ou editar um pedido devolve o estoque pelas movimentações do próprio pedido, não pela marca "sob encomenda" atual do produto (RN-08, D-80) |
 | 3 em diante | Nome do cliente é texto não confiável: telas, PDFs, e-mails e CSV nunca o interpretam como HTML, link ou fórmula |
