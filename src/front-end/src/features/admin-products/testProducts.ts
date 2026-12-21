@@ -1,8 +1,19 @@
-import type { ProductDetails, ProductSummary } from './adminProducts'
+import type { ProductDetails, ProductImage, ProductSummary } from './adminProducts'
 
 /** Fictitious products for the tests and stories (no real data, docs/07). */
 export const VERSION_1 = '2026-12-20T15:30:00.123456+00:00'
 export const VERSION_2 = '2026-12-20T15:45:10.654321+00:00'
+
+function fakePhoto(id: string, color: string): ProductImage {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="60"><rect width="80" height="60" fill="${color}"/></svg>`
+  return { id, url: `data:image/svg+xml,${encodeURIComponent(svg)}` }
+}
+
+export const redVelvetPhotos: ProductImage[] = [
+  fakePhoto('a1b2c3d4-0000-4000-8000-000000000001', 'firebrick'),
+  fakePhoto('a1b2c3d4-0000-4000-8000-000000000002', 'peachpuff'),
+  fakePhoto('a1b2c3d4-0000-4000-8000-000000000003', 'sienna'),
+]
 
 export const redVelvet: ProductDetails = {
   id: '0f1e2d3c-0000-4000-8000-000000000001',
@@ -16,6 +27,8 @@ export const redVelvet: ProductDetails = {
   isSoldOut: false,
   updatedAt: VERSION_1,
   canBeDeleted: true,
+  coverImageUrl: redVelvetPhotos[0].url,
+  images: redVelvetPhotos,
 }
 
 export const nutellaBrownie: ProductDetails = {
@@ -27,6 +40,8 @@ export const nutellaBrownie: ProductDetails = {
   unitPrice: 9,
   stockQuantity: 0,
   status: 'draft',
+  coverImageUrl: null,
+  images: [],
 }
 
 export const potCake: ProductDetails = {
@@ -49,6 +64,6 @@ export const pistachioCookie: ProductDetails = {
 }
 
 export function summaryOf(product: ProductDetails): ProductSummary {
-  const { id, code, name, unitPrice, stockQuantity, isMadeToOrder, status, isSoldOut } = product
-  return { id, code, name, unitPrice, stockQuantity, isMadeToOrder, status, isSoldOut }
+  const { id, code, name, unitPrice, stockQuantity, isMadeToOrder, status, isSoldOut, coverImageUrl } = product
+  return { id, code, name, unitPrice, stockQuantity, isMadeToOrder, status, isSoldOut, coverImageUrl }
 }

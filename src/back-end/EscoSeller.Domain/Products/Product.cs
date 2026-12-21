@@ -6,6 +6,7 @@ public sealed class Product
     public const int DescriptionMaxLength = 1000;
     public const decimal MaxUnitPrice = 9_999.99m;
     public const string UnitPriceAboveMaxMessage = "Informe um preço de até R$ 9.999,99.";
+    public const int MaxImages = 6;
 
     private readonly List<ProductImage> _images = [];
 
@@ -25,7 +26,7 @@ public sealed class Product
     public bool IsMadeToOrder { get; private set; }
 
     public ProductStatus Status { get; private set; }
-    public IReadOnlyCollection<ProductImage> Images => _images;
+    public IReadOnlyList<ProductImage> Images => _images;
     public DateTimeOffset CreatedAt { get; private set; }
 
     /// <summary>The last change made by the owner. A stock movement does not count: a sale must not get in the way of an edit.</summary>
@@ -36,6 +37,8 @@ public sealed class Product
 
     /// <summary>"Esgotado" (RN-02).</summary>
     public bool IsSoldOut => Status == ProductStatus.Active && !IsMadeToOrder && StockQuantity == 0;
+
+    public bool IsShownToCustomers => IsShownToCustomersWhen(Status);
 
     private Product()
     {
@@ -71,6 +74,11 @@ public sealed class Product
         if (newStatus == ProductStatus.Draft && Status != ProductStatus.Draft)
         {
             throw new DomainRuleException("Um produto que já saiu do rascunho não volta a ele.");
+        }
+
+        if (IsShownToCustomersWhen(newStatus) && _images.Count == 0)
+        {
+            throw new DomainRuleException("Envie ao menos uma foto antes de mostrar o produto na vitrine.");
         }
 
         Status = newStatus;
@@ -113,6 +121,59 @@ public sealed class Product
 
         return new StockMovement(Id, quantityChange, StockMovementReason.Adjustment, createdBy, notes);
     }
+
+    public void AddImage(string storagePath)
+    {
+        if (_images.Count == MaxImages)
+        {
+            throw new DomainRuleException($"Cada produto pode ter até {MaxImages} fotos. Exclua uma antes de enviar outra.");
+        }
+
+        _images.Add(new ProductImage(Id, storagePath, sortOrder: _images.Count));
+    }
+
+    public ProductImage? RemoveImage(Guid imageId)
+    {
+        var image = _images.SingleOrDefault(image => image.Id == imageId);
+        if (image is null)
+        {
+            return null;
+        }
+
+        if (_images.Count == 1 && IsShownToCustomers)
+        {
+            throw new DomainRuleException("O produto aparece na vitrine e precisa de ao menos uma foto. Envie outra antes de excluir esta.");
+        }
+
+        _images.Remove(image);
+        NumberImagesInListOrder();
+        return image;
+    }
+
+    public bool HasExactlyTheImages(IReadOnlyCollection<Guid> imageIds) =>
+        imageIds.Count == _images.Count && _images.Select(image => image.Id).ToHashSet().SetEquals(imageIds);
+
+    public void ReorderImages(IReadOnlyList<Guid> imageIdsInOrder)
+    {
+        if (!HasExactlyTheImages(imageIdsInOrder))
+        {
+            throw new ArgumentException("The new order must list every image of the product once.", nameof(imageIdsInOrder));
+        }
+
+        var newPositions = imageIdsInOrder.Select((imageId, position) => (imageId, position)).ToDictionary();
+        _images.Sort((first, second) => newPositions[first.Id].CompareTo(newPositions[second.Id]));
+        NumberImagesInListOrder();
+    }
+
+    private void NumberImagesInListOrder()
+    {
+        for (var position = 0; position < _images.Count; position++)
+        {
+            _images[position].SortOrder = position;
+        }
+    }
+
+    private static bool IsShownToCustomersWhen(ProductStatus status) => status is ProductStatus.Active or ProductStatus.Inactive;
 
     private void EnsureUsesStock()
     {

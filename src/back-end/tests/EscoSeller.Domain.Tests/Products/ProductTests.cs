@@ -219,10 +219,144 @@ public sealed class ProductTests
         movement.Notes.ShouldBe("Recontagem");
     }
 
+    [Theory]
+    [InlineData(ProductStatus.Active)]
+    [InlineData(ProductStatus.Inactive)]
+    public void ChangeStatus_ToTheStorefrontWithoutPhotos_IsRefused_RN01(ProductStatus shownToCustomers)
+    {
+        var product = Product.CreateDraft(RedVelvet, Now);
+
+        var error = Should.Throw<DomainRuleException>(() => product.ChangeStatus(shownToCustomers, Now));
+
+        error.Message.ShouldBe("Envie ao menos uma foto antes de mostrar o produto na vitrine.");
+        product.Status.ShouldBe(ProductStatus.Draft);
+    }
+
+    [Fact]
+    public void ChangeStatus_ToDiscontinuedWithoutPhotos_IsAllowed_RN01()
+    {
+        var product = Product.CreateDraft(RedVelvet, Now);
+
+        product.ChangeStatus(ProductStatus.Discontinued, Now);
+
+        product.Status.ShouldBe(ProductStatus.Discontinued);
+    }
+
+    [Fact]
+    public void AddImage_GoesAfterTheOthers_AndTheFirstIsTheCover_ADM02()
+    {
+        var product = ProductWithImages("a.webp", "b.webp");
+
+        product.Images.Select(image => (image.StoragePath, image.SortOrder)).ShouldBe([("a.webp", 0), ("b.webp", 1)]);
+        product.Images.Single(image => image.IsCover).StoragePath.ShouldBe("a.webp");
+    }
+
+    [Fact]
+    public void AddImage_AfterTheLimit_IsRefused_ADM02()
+    {
+        var product = ProductWithImages("1.webp", "2.webp", "3.webp", "4.webp", "5.webp", "6.webp");
+
+        var error = Should.Throw<DomainRuleException>(() => product.AddImage("7.webp"));
+
+        error.Message.ShouldBe("Cada produto pode ter até 6 fotos. Exclua uma antes de enviar outra.");
+        product.Images.Count.ShouldBe(Product.MaxImages);
+    }
+
+    [Fact]
+    public void RemoveImage_TheCover_MakesTheNextOneTheCover_ADM02()
+    {
+        var product = ProductWithImages("a.webp", "b.webp", "c.webp");
+
+        var removed = product.RemoveImage(product.Images[0].Id);
+
+        removed.ShouldNotBeNull().StoragePath.ShouldBe("a.webp");
+        product.Images.Select(image => (image.StoragePath, image.SortOrder)).ShouldBe([("b.webp", 0), ("c.webp", 1)]);
+    }
+
+    [Fact]
+    public void RemoveImage_ThatIsNotThere_ChangesNothing()
+    {
+        var product = ProductWithImages("a.webp");
+
+        product.RemoveImage(Guid.NewGuid()).ShouldBeNull();
+
+        product.Images.Count.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(ProductStatus.Active)]
+    [InlineData(ProductStatus.Inactive)]
+    public void RemoveImage_TheLastOneOfAProductOnTheStorefront_IsRefused_RN01(ProductStatus shownToCustomers)
+    {
+        var product = ProductWithStatus(shownToCustomers);
+
+        var error = Should.Throw<DomainRuleException>(() => product.RemoveImage(product.Images[0].Id));
+
+        error.Message.ShouldBe("O produto aparece na vitrine e precisa de ao menos uma foto. Envie outra antes de excluir esta.");
+        product.Images.Count.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(ProductStatus.Draft)]
+    [InlineData(ProductStatus.Discontinued)]
+    public void RemoveImage_TheLastOneOfAProductOffTheStorefront_IsAllowed(ProductStatus hiddenFromCustomers)
+    {
+        var product = ProductWithStatus(hiddenFromCustomers);
+
+        product.RemoveImage(product.Images[0].Id);
+
+        product.Images.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ReorderImages_PutsThemInTheGivenOrder_ADM02()
+    {
+        var product = ProductWithImages("a.webp", "b.webp", "c.webp");
+        var (a, b, c) = (product.Images[0].Id, product.Images[1].Id, product.Images[2].Id);
+
+        product.ReorderImages([c, a, b]);
+
+        product.Images.Select(image => (image.StoragePath, image.SortOrder)).ShouldBe([("c.webp", 0), ("a.webp", 1), ("b.webp", 2)]);
+    }
+
+    [Theory]
+    [InlineData("b a", true)]
+    [InlineData("a", false)]
+    [InlineData("a a", false)]
+    [InlineData("a other", false)]
+    public void HasExactlyTheImages_IsTrueOnlyForEveryImageOnce(string imagesSent, bool expected)
+    {
+        var product = ProductWithImages("a.webp", "b.webp");
+        var idsByName = new Dictionary<string, Guid> { ["a"] = product.Images[0].Id, ["b"] = product.Images[1].Id, ["other"] = Guid.NewGuid() };
+
+        product.HasExactlyTheImages([.. imagesSent.Split(' ').Select(name => idsByName[name])]).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void ReorderImages_WithAnImageTwice_Throws()
+    {
+        var product = ProductWithImages("a.webp", "b.webp");
+        var a = product.Images[0].Id;
+
+        Should.Throw<ArgumentException>(() => product.ReorderImages([a, a]));
+    }
+
     private static Product ProductWithStatus(ProductStatus status, bool isMadeToOrder = false)
     {
         var product = Product.CreateDraft(RedVelvet with { IsMadeToOrder = isMadeToOrder }, Now);
+        product.AddImage("capa.webp");
         product.ChangeStatus(status, Now);
+        return product;
+    }
+
+    private static Product ProductWithImages(params string[] storagePaths)
+    {
+        var product = Product.CreateDraft(RedVelvet, Now);
+        foreach (var storagePath in storagePaths)
+        {
+            product.AddImage(storagePath);
+        }
+
         return product;
     }
 }

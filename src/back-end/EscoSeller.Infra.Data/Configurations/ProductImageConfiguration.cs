@@ -9,7 +9,7 @@ internal sealed class ProductImageConfiguration : IEntityTypeConfiguration<Produ
 {
     public void Configure(EntityTypeBuilder<ProductImage> builder)
     {
-        builder.Property(image => image.Id).GeneratedByDatabase();
+        builder.Property(image => image.Id).CreatedByTheDomain();
         builder.Property(image => image.CreatedAt).DefaultsToNow();
 
         builder.HasIndex(image => new { image.ProductId, image.SortOrder }).IsUnique();

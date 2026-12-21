@@ -42,7 +42,7 @@ Teste rápido: **apague o comentário. O código ainda é claro?** Se não, o pr
 |---|---|
 | Cliente | `Customer` |
 | Dono / administrador | `Owner` (perfil `admin`) |
-| Produto · Imagem do produto | `Product` · `ProductImage` |
+| Produto · Foto do produto · Capa | `Product` · `ProductImage` · `IsCover` (a primeira, `SortOrder` 0) |
 | Estoque · Movimentação de estoque | `StockQuantity` · `StockMovement` |
 | Rascunho (produto ainda não publicado) | `Draft` |
 | Esgotado | `IsSoldOut` |

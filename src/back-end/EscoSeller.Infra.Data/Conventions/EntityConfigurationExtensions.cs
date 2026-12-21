@@ -13,6 +13,10 @@ internal static class EntityConfigurationExtensions
     public static PropertyBuilder<Guid> GeneratedByDatabase(this PropertyBuilder<Guid> id) =>
         id.HasDefaultValueSql(GenerateUuid);
 
+    /// <summary>The domain creates the id, so a new row can be found before it is saved. SQL inserts still get one.</summary>
+    public static PropertyBuilder<Guid> CreatedByTheDomain(this PropertyBuilder<Guid> id) =>
+        id.GeneratedByDatabase().ValueGeneratedNever();
+
     public static PropertyBuilder<DateTimeOffset> DefaultsToNow(this PropertyBuilder<DateTimeOffset> timestamp) =>
         timestamp.HasDefaultValueSql(CurrentTime);
 

@@ -45,6 +45,10 @@ const statusExplanations: Record<ProductStatus, string> = {
   discontinued: 'Descontinuado: saiu de linha e não aparece para os clientes.',
 }
 
+function isShownToCustomers(status: ProductStatus): boolean {
+  return status === 'active' || status === 'inactive'
+}
+
 type Feedback = { kind: 'done'; message: string } | { kind: 'out-of-date'; message: string } | { kind: 'error'; message: string }
 
 export interface ProductStatusPanelProps {
@@ -59,6 +63,7 @@ export function ProductStatusPanel({ product, onReload }: ProductStatusPanelProp
   const [changeToConfirm, setChangeToConfirm] = useState<StatusChange | null>(null)
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const statusBeingSaved = changeStatus.isPending ? changeStatus.variables.status : null
+  const needsAPhoto = product.images.length === 0
 
   async function applyChange(change: StatusChange) {
     setFeedback(null)
@@ -99,18 +104,23 @@ export function ProductStatusPanel({ product, onReload }: ProductStatusPanelProp
       {feedback?.kind === 'out-of-date' && <OutOfDateAlert message={feedback.message} onReload={reloadNewestVersion} />}
       <p className="m-0">{statusExplanations[product.status]}</p>
       {product.isSoldOut && <p className="m-0 text-text-muted">Está sem estoque, então aparece como "Esgotado".</p>}
+      {needsAPhoto && <p className="m-0 text-text-muted">Envie ao menos uma foto para mostrar o produto na vitrine.</p>}
       <div className="flex flex-wrap gap-3">
-        {changesFrom[product.status].map((change) => (
-          <Button
-            key={change.to}
-            variant={change.variant}
-            onPress={() => startChange(change)}
-            isPending={statusBeingSaved === change.to}
-            isDisabled={statusBeingSaved !== null && statusBeingSaved !== change.to}
-          >
-            {change.label}
-          </Button>
-        ))}
+        {changesFrom[product.status].map((change) => {
+          const isAnotherChangeSaving = statusBeingSaved !== null && statusBeingSaved !== change.to
+          const isBlockedWithoutAPhoto = needsAPhoto && isShownToCustomers(change.to)
+          return (
+            <Button
+              key={change.to}
+              variant={change.variant}
+              onPress={() => startChange(change)}
+              isPending={statusBeingSaved === change.to}
+              isDisabled={isAnotherChangeSaving || isBlockedWithoutAPhoto}
+            >
+              {change.label}
+            </Button>
+          )
+        })}
       </div>
       {changeToConfirm?.confirmation && (
         <ConfirmDialog

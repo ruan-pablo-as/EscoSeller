@@ -11,9 +11,10 @@ public sealed record ProductSummary(
     int StockQuantity,
     bool IsMadeToOrder,
     ProductStatus Status,
-    bool IsSoldOut)
+    bool IsSoldOut,
+    string? CoverImageUrl)
 {
-    public static ProductSummary From(Product product) => new(
+    public static ProductSummary From(Product product, IProductImageStorage storage) => new(
         product.Id,
         product.Code,
         product.Name,
@@ -21,5 +22,12 @@ public sealed record ProductSummary(
         product.StockQuantity,
         product.IsMadeToOrder,
         product.Status,
-        product.IsSoldOut);
+        product.IsSoldOut,
+        CoverImageUrlOf(product, storage));
+
+    private static string? CoverImageUrlOf(Product product, IProductImageStorage storage)
+    {
+        var cover = product.Images.FirstOrDefault(image => image.IsCover);
+        return cover is null ? null : storage.PublicUrlOf(cover.StoragePath);
+    }
 }

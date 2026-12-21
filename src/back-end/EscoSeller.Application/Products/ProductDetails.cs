@@ -16,9 +16,10 @@ public sealed record ProductDetails(
     ProductStatus Status,
     bool IsSoldOut,
     DateTimeOffset UpdatedAt,
-    bool CanBeDeleted)
+    bool CanBeDeleted,
+    IReadOnlyList<ProductImageDetails> Images)
 {
-    public static ProductDetails From(Product product, bool canBeDeleted) => new(
+    public static ProductDetails From(Product product, bool canBeDeleted, IProductImageStorage storage) => new(
         product.Id,
         product.Code,
         product.Name,
@@ -29,5 +30,6 @@ public sealed record ProductDetails(
         product.Status,
         product.IsSoldOut,
         product.UpdatedAt,
-        canBeDeleted);
+        canBeDeleted,
+        ProductImageDetails.ListFrom(product, storage));
 }

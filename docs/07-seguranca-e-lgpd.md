@@ -60,7 +60,13 @@
 - Nome e telefone do cadastro chegam pelos metadados do Supabase, digitados pela pessoa: o trigger limpa e limita
   (doc 04), e telas, PDFs, e-mails e exportações sempre os tratam como texto (sem HTML; em CSV, sem permitir fórmula).
 - Uploads: checar tipo real (magic bytes) e tamanho (imagens de produto ≤ 5 MB; comprovantes ≤ 5 MB, `jpg/png/webp/pdf`).
-- Imagens de produto são re-encodadas (remove metadados/EXIF).
+- Imagens de produto: a API abre o arquivo com o SkiaSharp e só aceita o que ele reconhece como JPEG, PNG ou WebP (a
+  extensão e o tipo enviados não contam). Antes de abrir, a API confere o tamanho que o arquivo declara e recusa JPEG
+  acima de 50 megapixels e PNG ou WebP acima de 25, e converte uma foto por vez: um arquivo pequeno que declara uma
+  imagem enorme esgotaria a memória da instância gratuita. A foto é redesenhada em WebP, o que descarta os metadados/EXIF, inclusive a
+  localização (D-85). O nome no bucket é aleatório (D-87).
+- Corpo das requisições: o servidor recusa acima de 64 kB antes de ler (todo JSON da API é pequeno); só o envio de foto
+  aceita até 6 MB, e a própria API explica o limite de 5 MB (D-87).
 - Comprovantes em bucket privado; acesso apenas por URL assinada de curta duração gerada para o admin.
 
 ## Proteções de API
@@ -76,7 +82,10 @@
 
 ## Segredos
 - Somente em variáveis de ambiente (Render, Netlify). `.env` no `.gitignore`; versionar apenas `.env.example`.
-- `service_role` do Supabase e senha do banco **só** no back-end.
+- *Secret key* da API (`Supabase__SecretKey`) e senha do banco **só** no back-end. A *secret key* é só da API: se vazar,
+  revogue-a no painel (*Settings → API Keys*) sem mexer nas outras (D-87). Vazar essa chave é incidente de LGPD: ela
+  lista os logins (e-mail, nome e telefone) pela administração do Auth e abre todos os buckets, inclusive os
+  comprovantes a partir da Fase 6.
 - A senha do banco nunca é digitada em linha de comando nem colada no chat: as migrations são aplicadas pelo SQL Editor
   do Supabase (doc 08). A senha do usuário da API é gerada pelo dono no próprio SQL Editor e vai direto para o Render.
 - A API conecta com TLS verificado (`SSL Mode=VerifyFull`), usando o certificado raiz do Supabase que vai junto da

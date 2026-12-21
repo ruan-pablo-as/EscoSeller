@@ -85,7 +85,8 @@ nada deve ser gravado em disco local (arquivos vão para o Supabase Storage).
   pode ser apenas IPv6), com o usuário próprio da API e TLS verificado (D-65). Passo a passo em "Fase 2" abaixo.
 - Auth: confirmação de e-mail obrigatória (o cliente só é criado depois dela), só o provedor de e-mail e senha,
   **SMTP próprio** (Brevo, já configurado), política de senha, URL do site e templates em pt-BR — ver "Fase 2" abaixo.
-- Storage: criar buckets `product-images` (público), `payment-receipts` (privado) e `brand-assets` (público, D-35).
+- Storage: buckets `product-images` (público, Fase 3, passo a passo abaixo), `payment-receipts` (privado, Fase 6) e
+  `brand-assets` (público, D-35).
 - Atenção à pausa por inatividade do plano gratuito.
 
 ### Aplicar as migrations no Supabase (feito pelo dono)
@@ -259,6 +260,22 @@ cadastrar um produto.
    ```sql
    select pg_get_constraintdef(oid) from pg_constraint where conname = 'ck_products_status';
    ```
+
+### Fase 3: fotos dos produtos (feito pelo dono, **antes** do merge)
+Na produção, a API nova não sobe sem a `Supabase__SecretKey`. Se ela faltar, o Render mantém a versão anterior no ar
+e o log diz qual variável falta. A versão que está no ar ignora a variável, então os passos podem ser feitos com calma.
+
+1. **Bucket**, no painel do Supabase: *Storage → New bucket*.
+   - Nome `product-images`, com **Public bucket** ligado.
+   - Nas opções do bucket, limite o tamanho dos arquivos a `1 MB` e os tipos aceitos (*MIME types*) a `image/webp`. A
+     API sempre manda WebP de cerca de 100 kB; os limites barram qualquer outra coisa.
+   - Não crie políticas (*policies*): a API grava com a *secret key*, e ninguém mais deve gravar.
+2. **Chave da API**: em *Project Settings → API Keys*, na parte das *secret keys*, crie uma nova com o nome
+   `escoseller_api`.
+   - Copie a chave (`sb_secret_…`) direto para o passo 3, sem colar em chat, arquivo ou terminal.
+   - Ela é só da API: se vazar, revogue só ela nessa mesma tela e crie outra (D-87).
+3. **Render** → serviço `escoseller` → *Environment*: `Supabase__SecretKey` = a chave do passo 2. Salvar.
+4. Fazer o merge do PR. Depois do deploy, envie uma foto num produto de teste e confira se ela aparece.
 
 ## E-mail — sem domínio próprio (D-21)
 - Mesmo SMTP usado pelo Supabase Auth (confirmação/recuperação) e pela API (comprovantes, avisos RN-18, lote).

@@ -5,7 +5,9 @@ import { fakeApi } from '../../test/fakeApi'
 import { renderWithProviders } from '../../test/renderWithProviders'
 import type { ProductDetails } from './adminProducts'
 import { ProductStatusPanel } from './ProductStatusPanel'
-import { nutellaBrownie, pistachioCookie, redVelvet, VERSION_1, VERSION_2 } from './testProducts'
+import { nutellaBrownie, pistachioCookie, redVelvet, redVelvetPhotos, VERSION_1, VERSION_2 } from './testProducts'
+
+const draftWithPhotos: ProductDetails = { ...nutellaBrownie, images: redVelvetPhotos }
 
 vi.mock('../../lib/authClient', () => ({
   authClient: { getSession: vi.fn().mockResolvedValue({ data: { session: null }, error: null }) },
@@ -26,13 +28,20 @@ describe('ProductStatusPanel (ADM-03, RN-01)', () => {
   })
 
   it('publishes a draft, sending the version of the page', async () => {
-    const api = fakeApi({ [statusPath(nutellaBrownie)]: { status: 200, body: { ...nutellaBrownie, status: 'active', updatedAt: VERSION_2 } } })
-    renderPanel(nutellaBrownie)
+    const api = fakeApi({ [statusPath(draftWithPhotos)]: { status: 200, body: { ...draftWithPhotos, status: 'active', updatedAt: VERSION_2 } } })
+    renderPanel(draftWithPhotos)
 
     await userEvent.click(screen.getByRole('button', { name: 'Publicar na vitrine' }))
 
     expect(await screen.findByRole('status')).toHaveTextContent('Publicado: já aparece para os clientes.')
     expect(api.calls[0].body).toEqual({ status: 'active', expectedUpdatedAt: VERSION_1 })
+  })
+
+  it('keeps a draft without photos off the storefront, saying why (RN-01)', () => {
+    renderPanel(nutellaBrownie)
+
+    expect(screen.getByRole('button', { name: 'Publicar na vitrine' })).toBeDisabled()
+    expect(screen.getByText('Envie ao menos uma foto para mostrar o produto na vitrine.')).toBeInTheDocument()
   })
 
   it('offers pause and discontinue to a product on sale, and never a way back to draft', () => {
