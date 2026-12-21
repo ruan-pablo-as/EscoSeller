@@ -1,9 +1,14 @@
 import type { RouteObject } from 'react-router'
 import { RequireOwner } from '../features/account'
+import { ADMIN_PRODUCTS_ROUTE, NEW_PRODUCT_ROUTE, PRODUCTION_ROUTE } from '../features/admin-products'
 import { RedirectIfLoggedIn, RequireAuth } from '../features/auth'
 import { AdminLayout, CustomerLayout } from '../features/shell'
 import { AccountPage } from '../pages/AccountPage'
 import { AdminHomePage } from '../pages/AdminHomePage'
+import { AdminNewProductPage } from '../pages/AdminNewProductPage'
+import { AdminProductionPage } from '../pages/AdminProductionPage'
+import { AdminProductPage } from '../pages/AdminProductPage'
+import { AdminProductsPage } from '../pages/AdminProductsPage'
 import { ConfirmEmailPage } from '../pages/ConfirmEmailPage'
 import { ForgotPasswordPage } from '../pages/ForgotPasswordPage'
 import { LandingPage } from '../pages/LandingPage'
@@ -42,7 +47,19 @@ export const routes: RouteObject[] = [
           },
           {
             element: <RequireOwner />,
-            children: [{ element: <AdminLayout />, children: [{ path: '/admin', element: <AdminHomePage /> }] }],
+            children: [
+              {
+                element: <AdminLayout />,
+                children: [
+                  { path: '/admin', element: <AdminHomePage /> },
+                  { path: ADMIN_PRODUCTS_ROUTE, element: <AdminProductsPage /> },
+                  // The fixed paths win over :productId, so "new" and "production" are never read as an id.
+                  { path: NEW_PRODUCT_ROUTE, element: <AdminNewProductPage /> },
+                  { path: PRODUCTION_ROUTE, element: <AdminProductionPage /> },
+                  { path: `${ADMIN_PRODUCTS_ROUTE}/:productId`, element: <AdminProductPage /> },
+                ],
+              },
+            ],
           },
         ],
       },
