@@ -5,6 +5,7 @@ import { formatMoney } from '../../lib/format'
 import { EditProductForm } from './EditProductForm'
 import { LoadError } from './LoadError'
 import { ProductBadges } from './ProductBadges'
+import { ProductImagesPanel } from './ProductImagesPanel'
 import { ProductNoticeAlert } from './ProductNoticeAlert'
 import { ADMIN_PRODUCTS_ROUTE } from './productRoutes'
 import { ProductStatusPanel } from './ProductStatusPanel'
@@ -18,7 +19,7 @@ export interface ProductOverviewProps {
   productId: string
 }
 
-/** The page of a product in the owner panel: status, stock, data and removal (ADM-01, ADM-03 to ADM-05). */
+/** The page of a product in the owner panel: status, photos, stock, data and removal (ADM-01 to ADM-05). */
 export function ProductOverview({ productId }: ProductOverviewProps) {
   const product = useAdminProduct(productId)
 
@@ -48,6 +49,10 @@ export function ProductOverview({ productId }: ProductOverviewProps) {
         <Card>
           <CardTitle>Status</CardTitle>
           <ProductStatusPanel product={current} onReload={reload} />
+        </Card>
+        <Card>
+          <CardTitle>Fotos</CardTitle>
+          <ProductImagesPanel product={current} onReload={reload} />
         </Card>
         <Card>
           <CardTitle>Estoque</CardTitle>

@@ -13,6 +13,12 @@ export interface ProductSummary {
   status: ProductStatus
   /** "Esgotado" (RN-02). */
   isSoldOut: boolean
+  coverImageUrl: string | null
+}
+
+export interface ProductImage {
+  id: string
+  url: string
 }
 
 /** GET /api/admin/products/{id}, which is also the answer of every change to the product. */
@@ -25,6 +31,7 @@ export interface ProductDetails extends ProductSummary {
   updatedAt: string
   /** False after the first sale: then removing discontinues instead of deleting (RN-03). */
   canBeDeleted: boolean
+  images: ProductImage[]
 }
 
 /** What the owner types about a product (ADM-01). */
@@ -76,6 +83,10 @@ export interface StockRecountRequest {
   notes: string
 }
 
+export interface ReorderProductImagesRequest {
+  imageIds: string[]
+}
+
 /** The weekly production of several products at once, saved all or nothing (D-81). */
 export interface ProductionRequest {
   items: { productId: string; quantity: number }[]
@@ -83,6 +94,9 @@ export interface ProductionRequest {
 
 export const ADMIN_PRODUCTS_PATH = '/api/admin/products'
 export const PRODUCTION_PATH = '/api/admin/stock/production'
+export const MAX_PRODUCT_IMAGES = 6
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+export const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
 export function productPath(productId: string): string {
   return `${ADMIN_PRODUCTS_PATH}/${encodeURIComponent(productId)}`

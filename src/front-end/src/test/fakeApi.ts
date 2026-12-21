@@ -5,7 +5,10 @@ export interface FakeAnswer {
   body?: unknown
 }
 
-/** A call the page made, for the assertions. The path keeps the query string, e.g. "?page=2&pageSize=20". */
+/**
+ * A call the page made, for the assertions. The path keeps the query string, e.g. "?page=2&pageSize=20". A file
+ * stays as the Blob that was sent.
+ */
 export interface ApiCall {
   method: string
   path: string
@@ -21,6 +24,13 @@ type Answer = FakeAnswer | ((call: ApiCall) => FakeAnswer)
  * Replaces fetch with answers by "METHOD /path" (without the query string). A list gives one answer per call and
  * repeats the last one. A route that is missing answers 404. Returns every call, in order.
  */
+function readSentBody(body: RequestInit['body']): unknown {
+  if (body instanceof Blob) {
+    return body
+  }
+  return body ? JSON.parse(String(body)) : undefined
+}
+
 export function fakeApi(routes: Record<string, Answer | Answer[]>) {
   const calls: ApiCall[] = []
   const callsPerRoute = new Map<string, number>()
@@ -30,7 +40,7 @@ export function fakeApi(routes: Record<string, Answer | Answer[]>) {
     const call: ApiCall = {
       method: init.method ?? 'GET',
       path: url.pathname + url.search,
-      body: init.body ? JSON.parse(String(init.body)) : undefined,
+      body: readSentBody(init.body),
     }
     calls.push(call)
 

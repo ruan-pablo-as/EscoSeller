@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi } from '../../test/fakeApi'
 import { renderWithProviders } from '../../test/renderWithProviders'
 import { ProductList } from './ProductList'
-import { pistachioCookie, potCake, redVelvet, summaryOf } from './testProducts'
+import { nutellaBrownie, pistachioCookie, potCake, redVelvet, summaryOf } from './testProducts'
 
 vi.mock('../../lib/authClient', () => ({
   authClient: { getSession: vi.fn().mockResolvedValue({ data: { session: null }, error: null }) },
@@ -26,6 +26,18 @@ describe('ProductList (ADM-01)', () => {
     expect(link).toHaveAttribute('href', `/admin/products/${redVelvet.id}`)
     expect(link).toHaveTextContent('EC001 · R$ 12,50 · estoque: 24 unidades')
     expect(link).toHaveTextContent('À venda')
+  })
+
+  it('shows the cover of each product, or that it has no photo yet (ADM-02)', async () => {
+    fakeApi({ [LIST]: { status: 200, body: [summaryOf(redVelvet), summaryOf(nutellaBrownie)] } })
+    renderWithProviders(<ProductList />)
+
+    const withCover = await screen.findByRole('link', { name: /Cookie Red Velvet/ })
+    const withoutPhoto = screen.getByRole('link', { name: /Brownie de Nutella/ })
+
+    expect(withCover.querySelector('img')).toHaveAttribute('src', redVelvet.coverImageUrl)
+    expect(withoutPhoto.querySelector('img')).toBeNull()
+    expect(withoutPhoto).toHaveTextContent('Sem foto')
   })
 
   it('shows "Sob encomenda" instead of the stock of a made-to-order product (RN-21)', async () => {

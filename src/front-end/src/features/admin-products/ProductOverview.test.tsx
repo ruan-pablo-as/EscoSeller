@@ -28,7 +28,7 @@ describe('ProductOverview', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Cookie Red Velvet' })).toBeInTheDocument()
     expect(screen.getByText('EC001 · R$ 12,50')).toBeInTheDocument()
     const sections = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
-    expect(sections).toEqual(['Status', 'Estoque', 'Dados do produto', 'Excluir'])
+    expect(sections).toEqual(['Status', 'Fotos', 'Estoque', 'Dados do produto', 'Excluir'])
   })
 
   it('says when the product does not exist, e.g. after a deletion', async () => {

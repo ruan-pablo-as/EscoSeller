@@ -54,6 +54,17 @@ describe('callApi', () => {
     expect(init.body).toBe('{"fullName":"Ana"}')
   })
 
+  it('sends a file as it is, with its own type', async () => {
+    const fetchMock = answerWith(200, {})
+    const photo = new Blob(['jpeg'], { type: 'image/jpeg' })
+
+    await callApi('/api/admin/products/1/images', { method: 'POST', file: photo })
+
+    const [, init] = fetchMock.mock.calls[0]
+    expect(init.headers['Content-Type']).toBe('image/jpeg')
+    expect(init.body).toBe(photo)
+  })
+
   it('gives undefined for an answer without content (204), with no body to read', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })))
 

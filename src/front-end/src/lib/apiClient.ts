@@ -30,6 +30,8 @@ export class ApiError extends Error {
 export interface ApiRequest {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   body?: unknown
+  /** Sent as it is instead of a JSON body, such as a photo. */
+  file?: Blob
 }
 
 /**
@@ -39,21 +41,22 @@ export interface ApiRequest {
  * The token is read at the moment of the call because getSession() renews it when it is about to expire: a tab
  * left in the background does not renew it by itself, and an old token would get a 401.
  */
-export async function callApi<T>(path: string, { method = 'GET', body }: ApiRequest = {}): Promise<T> {
+export async function callApi<T>(path: string, { method = 'GET', body, file }: ApiRequest = {}): Promise<T> {
   const headers: Record<string, string> = {}
   const { data } = await authClient.getSession()
   if (data.session) {
     headers.Authorization = `Bearer ${data.session.access_token}`
   }
-  if (body !== undefined) {
+  let requestBody: BodyInit | undefined
+  if (file) {
+    headers['Content-Type'] = file.type || 'application/octet-stream'
+    requestBody = file
+  } else if (body !== undefined) {
     headers['Content-Type'] = 'application/json'
+    requestBody = JSON.stringify(body)
   }
 
-  const response = await fetch(`${env.apiUrl}${path}`, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
+  const response = await fetch(`${env.apiUrl}${path}`, { method, headers, body: requestBody })
 
   if (!response.ok) {
     throw new ApiError(response.status, await readProblem(response))
