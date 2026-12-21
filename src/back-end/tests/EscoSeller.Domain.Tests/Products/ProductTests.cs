@@ -30,6 +30,7 @@ public sealed class ProductTests
     [Theory]
     [InlineData("   ", 12.50, "Informe o nome do produto.")]
     [InlineData("Cookie\u0007Estranho", 12.50, "O nome tem caracteres inválidos.")]
+    [InlineData("Cookie\u2028Estranho", 12.50, "O nome tem caracteres inválidos.")]
     [InlineData("Cookie Red Velvet", 0, "O preço precisa ser maior que zero.")]
     [InlineData("Cookie Red Velvet", -1, "O preço precisa ser maior que zero.")]
     [InlineData("Cookie Red Velvet", 10000, "Informe um preço de até R$ 9.999,99.")]

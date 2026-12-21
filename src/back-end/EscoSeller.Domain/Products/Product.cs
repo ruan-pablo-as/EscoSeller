@@ -130,7 +130,7 @@ public sealed class Product
             throw new DomainRuleException($"Use no máximo {NameMaxLength} caracteres no nome.");
         }
 
-        if (name.Any(char.IsControl))
+        if (SingleLineText.HasInvalidCharacters(name))
         {
             throw new DomainRuleException("O nome tem caracteres inválidos.");
         }

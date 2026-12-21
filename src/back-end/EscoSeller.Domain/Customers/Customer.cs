@@ -43,7 +43,7 @@ public sealed class Customer
             throw new DomainRuleException($"Use no máximo {FullNameMaxLength} caracteres no nome.");
         }
 
-        if (trimmedName.Any(char.IsControl))
+        if (SingleLineText.HasInvalidCharacters(trimmedName))
         {
             throw new DomainRuleException("O nome tem caracteres inválidos.");
         }

@@ -1,3 +1,4 @@
+using EscoSeller.Domain;
 using EscoSeller.Domain.Products;
 using FluentValidation;
 
@@ -15,7 +16,7 @@ public sealed class AdjustStockValidator : AbstractValidator<AdjustStockRequest>
         RuleFor(request => request.Notes)
             .Must(notes => notes.TrimOrEmpty().Length <= StockMovement.NotesMaxLength)
             .WithMessage($"Use no máximo {StockMovement.NotesMaxLength} caracteres.")
-            .Must(notes => !notes.TrimOrEmpty().Any(char.IsControl))
+            .Must(notes => !SingleLineText.HasInvalidCharacters(notes.TrimOrEmpty()))
             .WithMessage("A observação tem caracteres inválidos.");
     }
 }
